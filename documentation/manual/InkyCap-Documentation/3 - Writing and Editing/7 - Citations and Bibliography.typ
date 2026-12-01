@@ -42,7 +42,7 @@ If you keep your references in #link("https://zotero.org")[Zotero], choose *Zote
 
 In the *Zotero database path* field you point InkyCap at your `zotero.sqlite` file. The easiest way is to click *Detect*, which searches the usual locations on your computer automatically (it shows *Detecting…* while it works). Because this is the location of your Zotero install, it is a *global* setting. Once set, it applies to all your noteboxes.
 
-#callout("note")[When you select Zotero as your reference source, InkyCap generates its own bibliography file from your Zotero library (at `.inkycap/zotero-export.bib`), which enables the rest of the application's citation machinery to read this information. This is created automatically and kept up-to-date; you do not need to manage it. However if you make some changes to a reference in Zotero while using InkyCap, you can force a quick refresh in InkyCap by clicking the *Refresh bibliography* button in the upper right of the References panel. Open notes and their reading views pick up the change straight away.]
+#callout("note")[When you select Zotero as your reference source, InkyCap generates its own bibliography file from your Zotero library (at `.inkycap/zotero-export.bib`), which enables the rest of the application's citation machinery to read this information. This is created automatically and kept up to date; you do not need to manage it. Works you add or change in Zotero reach InkyCap on their own while both apps are open, with no need to restart either one. To update the References panel's list straight away, click the *Refresh bibliography* button in its upper right.]
 
 == Choosing a citation style
 

@@ -31,6 +31,7 @@ pub mod task_body;
 pub mod template_setup;
 pub mod world;
 pub mod zotero;
+pub mod zotero_db;
 
 pub use compiler::{
     CompileError, PdfStandardPreset, TypstCompileResult, TypstCompiler, TypstFrame, TypstHtmlResult,

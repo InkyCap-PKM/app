@@ -585,17 +585,21 @@ pub fn export_entries_to_bibtex(entries: &[BibEntry]) -> String {
     out
 }
 
-/// Write a Zotero export BibTeX file to `.inkycap/zotero-export.bib` inside the
-/// notebox. Returns the notebox-relative path suitable for `bibliography_override`.
+/// Where the Zotero export lives, as a notebox-root-absolute Typst path.
+pub const ZOTERO_EXPORT_PATH: &str = "/.inkycap/zotero-export.bib";
+
+/// Write a Zotero export BibTeX file to [`ZOTERO_EXPORT_PATH`] inside the
+/// notebox. Returns that path, suitable for `bibliography_override`.
 pub fn write_zotero_export(notebox_root: &Path, entries: &[BibEntry]) -> Result<String, String> {
-    let inkycap_dir = notebox_root.join(".inkycap");
-    std::fs::create_dir_all(&inkycap_dir)
-        .map_err(|e| format!("Failed to create .inkycap directory: {e}"))?;
-    let bib_path = inkycap_dir.join("zotero-export.bib");
+    let bib_path = notebox_root.join(ZOTERO_EXPORT_PATH.trim_start_matches('/'));
+    if let Some(dir) = bib_path.parent() {
+        std::fs::create_dir_all(dir)
+            .map_err(|e| format!("Failed to create .inkycap directory: {e}"))?;
+    }
     let content = export_entries_to_bibtex(entries);
     std::fs::write(&bib_path, &content)
         .map_err(|e| format!("Failed to write zotero-export.bib: {e}"))?;
-    Ok("/.inkycap/zotero-export.bib".to_string())
+    Ok(ZOTERO_EXPORT_PATH.to_string())
 }
 
 /// Write `entries` as BibTeX at `rel_path` in the notebox (leading `/`

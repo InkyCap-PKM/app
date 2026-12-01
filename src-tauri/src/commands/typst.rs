@@ -135,15 +135,21 @@ pub(crate) fn with_citation_style(source: &str, style: Option<&str>) -> String {
 
 /// Append a `#bibliography(...)` for the reading view when the note cites works
 /// in the notebox's bibliography but declares none, so its citations resolve.
-/// The style comes from [`with_citation_style`].
+/// The style comes from [`with_citation_style`]. For a note that cites or
+/// declares a bibliography, first rewrites the Zotero export if Zotero's
+/// library changed since it was written.
 async fn maybe_inject_preview_bibliography(
     source: &str,
     state: &AppState,
     session: &NoteboxSession,
 ) -> String {
-    if crate::typst_pipeline::bibliography::already_declares_bibliography(source)
-        || !source_has_citation(source)
-    {
+    let declares = crate::typst_pipeline::bibliography::already_declares_bibliography(source);
+    if !declares && !source_has_citation(source) {
+        return source.to_string();
+    }
+    let global = state.settings.read().await.citations.clone();
+    session.refresh_zotero_export_if_changed(&global).await;
+    if declares {
         return source.to_string();
     }
 
@@ -449,9 +455,12 @@ async fn resolve_preview_bib_path(session: &NoteboxSession) -> Option<String> {
     let notebox = session.notebox_settings.read().await;
     match notebox.citations.source.as_str() {
         "zotero" => {
-            let export_path = notebox_root.join(".inkycap/zotero-export.bib");
-            if export_path.exists() {
-                Some("/.inkycap/zotero-export.bib".to_string())
+            let export_path = crate::typst_pipeline::bibliography::ZOTERO_EXPORT_PATH;
+            if notebox_root
+                .join(export_path.trim_start_matches('/'))
+                .exists()
+            {
+                Some(export_path.to_string())
             } else {
                 None
             }

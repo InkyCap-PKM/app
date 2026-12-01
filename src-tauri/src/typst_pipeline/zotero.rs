@@ -3,23 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
-use rusqlite::{Connection, OpenFlags};
-
 use super::bibliography::BibEntry;
-
-/// Open a Zotero (or Better BibTeX) database read-only with `immutable=1`, which skips
-/// locking, so reads work while Zotero holds its lock. Data may be slightly stale if Zotero
-/// has uncommitted changes, which is fine for bibliography lookups.
-fn open_sqlite_readonly(db_path: &Path) -> Result<Connection, String> {
-    let uri = format!("file:{}?immutable=1", db_path.to_string_lossy());
-    Connection::open_with_flags(
-        &uri,
-        OpenFlags::SQLITE_OPEN_READ_ONLY
-            | OpenFlags::SQLITE_OPEN_URI
-            | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-    )
-    .map_err(|e| format!("Failed to open Zotero database: {e}"))
-}
+use super::zotero_db::{self, DbStamp};
 
 /// Find the default Zotero database. On Windows that is
 /// `%USERPROFILE%\Zotero\zotero.sqlite`, checked before the
@@ -52,14 +37,13 @@ pub fn auto_detect_path() -> Option<PathBuf> {
         .find(|candidate| candidate.exists())
 }
 
-/// One-entry cache of the parsed Zotero library, keyed by the database's mtime
-/// and size, like the `.bib`/`.yml` cache in `bibliography.rs`. Reading the
-/// database runs twice per reading-mode compile, which is slow for a large
-/// library.
+/// One-entry cache of the parsed Zotero library, keyed by the database's
+/// stamp (its main file and write-ahead log), like the `.bib`/`.yml` cache in
+/// `bibliography.rs`. Reading the database runs twice per reading-mode
+/// compile, which is slow for a large library.
 struct ZoteroCacheSlot {
     path: PathBuf,
-    mtime: std::time::SystemTime,
-    size: u64,
+    stamp: DbStamp,
     entries: Vec<BibEntry>,
 }
 
@@ -69,20 +53,25 @@ fn zotero_cache() -> &'static std::sync::Mutex<Option<ZoteroCacheSlot>> {
     CACHE.get_or_init(|| std::sync::Mutex::new(None))
 }
 
-/// Read all library items from a Zotero SQLite database, using the mtime+size
-/// cache. Falls through to a fresh read if the DB changed or stat fails.
-pub fn read_entries(db_path: &Path) -> Result<Vec<BibEntry>, String> {
-    // Best-effort stat; if it fails we just skip the cache and read fresh.
-    let stat = std::fs::metadata(db_path)
-        .ok()
-        .and_then(|m| m.modified().ok().map(|mtime| (mtime, m.len())));
+/// The database's current stamp, for telling whether what was read from it is
+/// still current. See [`zotero_db::db_stamp`].
+pub fn db_stamp(db_path: &Path) -> Option<DbStamp> {
+    zotero_db::db_stamp(db_path)
+}
 
-    if let Some((mtime, size)) = stat {
+/// Read all library items from a Zotero SQLite database, using the stamp
+/// cache. Reads afresh if the database changed or can't be stat'ed.
+pub fn read_entries(db_path: &Path) -> Result<Vec<BibEntry>, String> {
+    // Taken before reading, so a change made during the read leaves a stale
+    // stamp and the next call reads again.
+    let stamp = db_stamp(db_path);
+
+    if let Some(stamp) = stamp {
         let guard = zotero_cache()
             .lock()
             .map_err(|e| format!("Cache poisoned: {e}"))?;
         if let Some(slot) = guard.as_ref() {
-            if slot.path == db_path && slot.mtime == mtime && slot.size == size {
+            if slot.path == db_path && slot.stamp == stamp {
                 return Ok(slot.entries.clone());
             }
         }
@@ -90,12 +79,11 @@ pub fn read_entries(db_path: &Path) -> Result<Vec<BibEntry>, String> {
 
     let entries = read_entries_uncached(db_path)?;
 
-    if let Some((mtime, size)) = stat {
+    if let Some(stamp) = stamp {
         if let Ok(mut guard) = zotero_cache().lock() {
             *guard = Some(ZoteroCacheSlot {
                 path: db_path.to_path_buf(),
-                mtime,
-                size,
+                stamp,
                 entries: entries.clone(),
             });
         }
@@ -105,7 +93,8 @@ pub fn read_entries(db_path: &Path) -> Result<Vec<BibEntry>, String> {
 
 /// Uncached read of all library items from a Zotero SQLite database.
 fn read_entries_uncached(db_path: &Path) -> Result<Vec<BibEntry>, String> {
-    let conn = open_sqlite_readonly(db_path)?;
+    let conn = zotero_db::open_read_only(db_path)
+        .map_err(|e| format!("Failed to open Zotero database: {e}"))?;
 
     let mut entries = Vec::new();
 
@@ -335,15 +324,15 @@ fn pinned_key_from_extra(extra: &str) -> Option<&str> {
 /// (`better-bibtex.sqlite` beside `zotero.sqlite`). Current Better BibTeX
 /// moves its keys into Zotero's native field and renames this file, so it only
 /// exists for setups that haven't migrated. Missing or unreadable means empty.
-fn read_legacy_better_bibtex_keys(zotero_db: &Path) -> std::collections::HashMap<i64, String> {
-    let Some(path) = zotero_db
+fn read_legacy_better_bibtex_keys(zotero_sqlite: &Path) -> std::collections::HashMap<i64, String> {
+    let Some(path) = zotero_sqlite
         .parent()
         .map(|dir| dir.join("better-bibtex.sqlite"))
         .filter(|p| p.is_file())
     else {
         return std::collections::HashMap::new();
     };
-    let Ok(conn) = open_sqlite_readonly(&path) else {
+    let Ok(conn) = zotero_db::open_read_only(&path) else {
         return std::collections::HashMap::new();
     };
     let read = || -> rusqlite::Result<std::collections::HashMap<i64, String>> {
@@ -372,7 +361,8 @@ fn extract_year(date_str: &str) -> String {
 
 /// Read user notes from a Zotero database for a given citation key.
 pub fn read_notes(db_path: &Path, item_key: &str) -> Result<Vec<String>, String> {
-    let conn = open_sqlite_readonly(db_path)?;
+    let conn = zotero_db::open_read_only(db_path)
+        .map_err(|e| format!("Failed to open Zotero database: {e}"))?;
 
     let mut stmt = conn
         .prepare(

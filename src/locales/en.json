@@ -1077,6 +1077,7 @@
   "command.edit.suggest-deletion": "Suggest Deletion",
   "command.edit.suggest-replacement": "Suggest Replacement",
   "command.edit.insert-zid": "Insert Zettelkasten ID",
+  "command.editor.find": "Find (in note)",
   "command.editor.find-replace": "Find and Replace (in note)",
   "command.tools.audit-typ-files": "Audit .typ files for InkyCap compatibility",
   "command.tools.insert-scaffold": "Insert Scaffold",

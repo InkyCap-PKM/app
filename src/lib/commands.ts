@@ -33,7 +33,7 @@ import { toggleDistractionFree, toggleLeftCollapsed, toggleRightCollapsed } from
 import { toggleScroll, isEnabled as isScrollEnabled } from "../stores/journal-scroll";
 import { fileList, isNoteFile } from "../stores/filelist";
 import { cycleRegion, focusEditor } from "./focus-regions";
-import { openEditorReplace } from "../editor/search-panel";
+import { openEditorFind, openEditorReplace } from "../editor/search-panel";
 import { updateSetting, settings } from "../stores/settings";
 import { setShowReplace } from "../stores/search";
 import { activeEditorView } from "../stores/editor";
@@ -273,8 +273,22 @@ export function registerBuiltinCommands(callbacks: BuiltinCommandCallbacks): voi
     execute: callbacks.openSearch,
   });
 
-  // In-note find & replace — the CodeMirror panel scoped to the active editor.
-  // Ctrl+H is deliberately the *note*-scoped replace, not the notebox-wide one.
+  // In-note find and replace: the CodeMirror panel of the focused pane's note.
+  // These are app-wide shortcuts rather than editor keys so they work wherever
+  // focus is: the sidebars, the preview, or an editable box inside the note
+  // (verse, table cell), whose keys CodeMirror ignores. Ctrl+H is deliberately
+  // the *note*-scoped replace, not the notebox-wide one.
+  registerCommand({
+    id: "editor:find",
+    title: t("command.editor.find"),
+    category: "Edit",
+    keybinding: "Ctrl+F",
+    execute: () => {
+      const handle = activeEditorView();
+      if (handle) openEditorFind(handle.view);
+    },
+  });
+
   registerCommand({
     id: "editor:find-replace",
     title: t("command.editor.find-replace"),

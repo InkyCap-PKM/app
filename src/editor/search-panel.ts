@@ -461,15 +461,15 @@ function option(input: HTMLInputElement, label: string, tip: string): HTMLLabelE
 }
 
 /**
- * Search extension using InkyCap's panel; Ctrl+F (from `searchKeymap`) opens
- * it.
+ * Search extension using InkyCap's panel. Ctrl+F opens it through the app-wide
+ * `editor:find` command (commands.ts), so it works wherever focus is.
  */
 export const inkycapSearch = search({
   top: false,
   createPanel: (view) => new InkycapSearchPanel(view),
 });
 
-/** Open the in-page find panel — used by the File Actions ▸ Find… menu. */
+/** Open the in-page find panel, or focus it if open (Ctrl+F, File Actions ▸ Find…). */
 export function openEditorFind(view: EditorView) {
   openSearchPanel(view);
 }

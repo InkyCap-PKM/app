@@ -1077,6 +1077,7 @@
   "command.edit.suggest-deletion": "Suggérer une suppression",
   "command.edit.suggest-replacement": "Suggérer un remplacement",
   "command.edit.insert-zid": "Insérer un identifiant Zettelkasten",
+  "command.editor.find": "Rechercher (dans la note)",
   "command.editor.find-replace": "Rechercher et remplacer (dans la note)",
   "command.tools.audit-typ-files": "Vérifier la compatibilité InkyCap des fichiers .typ",
   "command.tools.insert-scaffold": "Insérer un scaffold",

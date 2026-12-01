@@ -17,6 +17,7 @@ use crate::search::engine::{PersistedSearchIndex, SearchEngine};
 use crate::settings::{CitationSettings, UserSettings};
 use crate::storage::local::LocalNoteboxStorage;
 use crate::storage::traits::NoteboxStorage;
+use crate::typst_pipeline::zotero_db::DbStamp;
 use crate::typst_pipeline::TypstCompiler;
 
 /// Summary stats produced by [`NoteboxSession::build_indexes`], used to
@@ -106,6 +107,10 @@ pub struct NoteboxSession {
     /// here instead and replayed from disk after the build. This also keeps
     /// saves from waiting on the compiler.
     changed_during_build: StdMutex<Option<Vec<PathBuf>>>,
+    /// The notebox and Zotero database state the notebox's Zotero export was
+    /// last written from, so a compile can tell whether it is out of date (see
+    /// [`NoteboxSession::refresh_zotero_export_if_changed`]).
+    zotero_export_from: StdMutex<Option<(PathBuf, DbStamp)>>,
 }
 
 impl NoteboxSession {
@@ -133,6 +138,7 @@ impl NoteboxSession {
             index_build_lock: Mutex::new(()),
             index_build_task: StdMutex::new(None),
             changed_during_build: StdMutex::new(None),
+            zotero_export_from: StdMutex::new(None),
         }
     }
 
@@ -671,11 +677,51 @@ impl NoteboxSession {
         global: &CitationSettings,
         notebox: &NoteboxCitationSettings,
     ) -> Option<String> {
+        // Taken before reading, so a change made during the export leaves the
+        // export marked out of date.
+        let zotero_stamp = (notebox.source == "zotero")
+            .then(|| zotero_database_path(global))
+            .flatten()
+            .and_then(|db| crate::typst_pipeline::zotero::db_stamp(&db));
         let path = configure_bibliography(notebox_root, global, notebox)?;
+        if let Some(stamp) = zotero_stamp {
+            *lock_ignoring_poison(&self.zotero_export_from) =
+                Some((notebox_root.to_path_buf(), stamp));
+        }
         if let Some(compiler) = self.typst_compiler.lock().await.as_ref() {
             compiler.invalidate_notebox_file(&path);
         }
         Some(path)
+    }
+
+    /// Rewrite the notebox's Zotero export, through
+    /// [`Self::refresh_bibliography_file`], when Zotero's database has changed
+    /// since the export was written, or the export is missing. Lets items added
+    /// in Zotero reach the reading view without pressing Refresh. Does nothing
+    /// for other citation sources; costs two file stats when nothing changed.
+    /// Takes the `typst_compiler` lock briefly; don't call while holding it.
+    pub async fn refresh_zotero_export_if_changed(&self, global: &CitationSettings) {
+        let notebox = self.notebox_settings.read().await.citations.clone();
+        if notebox.source != "zotero" {
+            return;
+        }
+        let Some(notebox_root) = self.notebox_root.read().await.clone() else {
+            return;
+        };
+        let Some(stamp) = zotero_database_path(global)
+            .and_then(|db| crate::typst_pipeline::zotero::db_stamp(&db))
+        else {
+            return;
+        };
+        let current = Some((notebox_root.clone(), stamp));
+        let export_exists = notebox_root
+            .join(crate::typst_pipeline::bibliography::ZOTERO_EXPORT_PATH.trim_start_matches('/'))
+            .is_file();
+        if export_exists && *lock_ignoring_poison(&self.zotero_export_from) == current {
+            return;
+        }
+        self.refresh_bibliography_file(&notebox_root, global, &notebox)
+            .await;
     }
 
     /// Fallback for [`reindex_note`] when a fresh stat is unavailable: copy the
@@ -1152,6 +1198,16 @@ fn extract_search_meta(
         })
 }
 
+/// The Zotero database to read: the one chosen in Settings, else the one found
+/// in Zotero's default location.
+pub fn zotero_database_path(global: &CitationSettings) -> Option<PathBuf> {
+    global
+        .zotero_database_path
+        .as_ref()
+        .map(PathBuf::from)
+        .or_else(crate::typst_pipeline::zotero::auto_detect_path)
+}
+
 /// The bibliography path to use, from the citation settings. For "zotero",
 /// exports the Zotero database to `.inkycap/zotero-export.bib` so Typst can
 /// resolve `@key`. Returns a notebox-relative path. Takes the global settings
@@ -1163,12 +1219,7 @@ pub fn configure_bibliography(
 ) -> Option<String> {
     match notebox.source.as_str() {
         "zotero" => {
-            let db = global
-                .zotero_database_path
-                .as_ref()
-                .map(PathBuf::from)
-                .or_else(crate::typst_pipeline::zotero::auto_detect_path);
-            let db_path = db?;
+            let db_path = zotero_database_path(global)?;
             match crate::typst_pipeline::zotero::read_entries(&db_path) {
                 Ok(entries) => {
                     match crate::typst_pipeline::bibliography::write_zotero_export(
