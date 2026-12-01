@@ -27,6 +27,22 @@ pub struct TextToken {
     /// so "(CIADI, Milieux, NextGen Cities)" doesn't produce cross-item
     /// phrases.
     pub phrase_break_before: bool,
+    /// Where the word comes from. Search uses every token; the Mycelial View
+    /// counts only [`TokenKind::Prose`] (see [`prose_tokens`]).
+    pub kind: TokenKind,
+}
+
+/// Where a [`TextToken`]'s word comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TokenKind {
+    /// Body text the writer wrote.
+    Prose,
+    /// The text of a section heading: a label for the text below it.
+    Heading,
+    /// A name given to a `#wikilink`, `#tag` or `#image` call.
+    Name,
+    /// Code (a raw block or inline code).
+    Code,
 }
 
 /// Output of [`project`]: searchable tokens plus a few structural
@@ -53,6 +69,9 @@ pub struct TextProjection {
     /// Build state: set after a separating character so the next token,
     /// possibly from another node, starts a new phrase.
     pending_break: bool,
+    /// Build state: how many headings the walk is inside (headings can't
+    /// nest, but a count is as cheap as a flag and can't be left set).
+    heading_depth: usize,
 }
 
 /// Walk the parsed AST and produce a [`TextProjection`].
@@ -104,6 +123,86 @@ pub fn phrase_ranges(source: &str, phrase: &str) -> Vec<std::ops::Range<usize>> 
         .collect()
 }
 
+/// Only the body text the writer wrote ([`TokenKind::Prose`]): no headings,
+/// link, tag or file names, or code. See [`tokens_of_kind`].
+pub fn prose_tokens(tokens: &[TextToken]) -> Vec<TextToken> {
+    tokens_of_kind(tokens, |k| k == TokenKind::Prose)
+}
+
+/// The tokens whose kind `keep` accepts. Where others were left out, the next
+/// kept token starts a new phrase, so "see #wikilink(\"A\") here" doesn't
+/// make "see here" a phrase.
+pub fn tokens_of_kind(tokens: &[TextToken], keep: impl Fn(TokenKind) -> bool) -> Vec<TextToken> {
+    let mut out = Vec::with_capacity(tokens.len());
+    let mut skipped = false;
+    for token in tokens {
+        if !keep(token.kind) {
+            skipped = true;
+            continue;
+        }
+        let mut token = token.clone();
+        token.phrase_break_before |= skipped;
+        skipped = false;
+        out.push(token);
+    }
+    out
+}
+
+/// One line of `source` as readable text: the words of its `tokens`, with the
+/// punctuation and spaces between them kept and markup left out (see
+/// [`push_readable_gap`]). Also returns each of the
+/// line's tokens as (index in `tokens`, byte offset in the text), so a caller
+/// can find a word in the result.
+pub fn readable_line(
+    source: &str,
+    tokens: &[TextToken],
+    line: usize,
+) -> (String, Vec<(usize, usize)>) {
+    let mut text = String::new();
+    let mut offsets = Vec::new();
+    let Some(line_text) = source.lines().nth(line) else {
+        return (text, offsets);
+    };
+    let mut prev_end: Option<usize> = None;
+    for (i, token) in tokens.iter().enumerate().filter(|(_, t)| t.line == line) {
+        if let Some(end) = prev_end {
+            match line_text.get(end..token.char_start) {
+                Some(gap) => push_readable_gap(gap, &mut text),
+                None => text.push(' '),
+            }
+        }
+        offsets.push((i, text.len()));
+        // The source spelling keeps the writer's capitals; a string token
+        // whose range doesn't line up (an escape in the string) falls back
+        // to its lowercased word.
+        match line_text.get(token.char_start..token.char_end) {
+            Some(word) => text.push_str(word),
+            None => text.push_str(&token.word),
+        }
+        prev_end = Some(token.char_end);
+    }
+    (text, offsets)
+}
+
+/// Add the characters between two words to [`readable_line`]'s text. A gap
+/// holding code, a string, a label, a reference or math (`#`, `"`, `<`, `@`,
+/// `$`) becomes one space, since its letters aren't prose. Otherwise the
+/// emphasis, escape and content-bracket markers are dropped and the rest
+/// (spaces, punctuation) kept, with `~` as the space it stands for.
+fn push_readable_gap(gap: &str, out: &mut String) {
+    if gap.contains(['#', '"', '<', '@', '$']) {
+        out.push(' ');
+        return;
+    }
+    for ch in gap.chars() {
+        match ch {
+            '*' | '_' | '`' | '\\' | '[' | ']' => {}
+            '~' => out.push(' '),
+            other => out.push(other),
+        }
+    }
+}
+
 /// Walk the tree. Descends into every child except nodes to skip (code, labels,
 /// math, comments, notebox metadata) and calls whose text comes from their
 /// arguments.
@@ -142,8 +241,14 @@ fn walk(node: &LinkedNode<'_>, source: &str, line_map: &LineMap, out: &mut TextP
                 }
                 out.headings.push(lowered);
             }
-            // Fall through to default descent so the heading's words are
-            // still emitted as searchable tokens.
+            // Emit the heading's words as searchable tokens, marked as
+            // heading text.
+            out.heading_depth += 1;
+            for child in node.children() {
+                walk(&child, source, line_map, out);
+            }
+            out.heading_depth -= 1;
+            return;
         }
 
         SyntaxKind::Raw => {
@@ -151,7 +256,7 @@ fn walk(node: &LinkedNode<'_>, source: &str, line_map: &LineMap, out: &mut TextP
             // the body alone, so tokenize the node's range; backticks aren't
             // word characters.
             let range = node.range();
-            emit_tokens_in_range(source, range, line_map, out);
+            emit_tokens_in_range(source, range, line_map, TokenKind::Code, out);
             return;
         }
 
@@ -162,7 +267,12 @@ fn walk(node: &LinkedNode<'_>, source: &str, line_map: &LineMap, out: &mut TextP
 
         SyntaxKind::Text => {
             let range = node.range();
-            emit_tokens_in_range(source, range, line_map, out);
+            let kind = if out.heading_depth > 0 {
+                TokenKind::Heading
+            } else {
+                TokenKind::Prose
+            };
+            emit_tokens_in_range(source, range, line_map, kind, out);
             return;
         }
 
@@ -359,7 +469,8 @@ fn first_positional_string_at(call_node: &LinkedNode<'_>) -> Option<(String, usi
     None
 }
 
-/// Emit tokens from a decoded string, placed at `anchor_byte` in the source.
+/// Emit tokens from a decoded string argument (a link target, tag or file
+/// name), placed at `anchor_byte` in the source, as [`TokenKind::Name`]s.
 fn emit_string_tokens(
     text: &str,
     anchor_byte: usize,
@@ -382,6 +493,7 @@ fn emit_string_tokens(
             char_start,
             char_end: char_start + word.len(),
             phrase_break_before: break_before,
+            kind: TokenKind::Name,
         });
         if first {
             out.pending_break = false;
@@ -396,11 +508,12 @@ fn emit_string_tokens(
 }
 
 /// Emit tokens for `range` of `source`, line by line so positions stay right
-/// across newlines.
+/// across newlines, all of the given `kind`.
 fn emit_tokens_in_range(
     source: &str,
     range: std::ops::Range<usize>,
     line_map: &LineMap,
+    kind: TokenKind,
     out: &mut TextProjection,
 ) {
     if range.start >= source.len() {
@@ -435,6 +548,7 @@ fn emit_tokens_in_range(
             char_start: abs_start - line_byte_start,
             char_end: abs_end - line_byte_start,
             phrase_break_before: gap_breaks_phrase(&segment[prev_end..seg_start]),
+            kind,
         });
     };
 
@@ -824,6 +938,39 @@ mod tests {
         let w = words(&p);
         assert!(!w.iter().any(|(_, t)| *t == "red"));
         assert!(w.iter().any(|(_, t)| *t == "visible"));
+    }
+
+    #[test]
+    fn tokens_record_where_their_word_comes_from() {
+        let p = project("= Field notes\nSee #wikilink(\"Daisy Dog\") and `code` here.\n");
+        let kind_of = |w: &str| tok(&p, w).kind;
+        assert_eq!(kind_of("field"), TokenKind::Heading);
+        assert_eq!(kind_of("see"), TokenKind::Prose);
+        assert_eq!(kind_of("daisy"), TokenKind::Name);
+        assert_eq!(kind_of("code"), TokenKind::Code);
+        assert_eq!(kind_of("here"), TokenKind::Prose);
+    }
+
+    #[test]
+    fn prose_tokens_break_phrases_where_names_were_left_out() {
+        let p = project("see #wikilink(\"Daisy Dog\") here");
+        let prose = prose_tokens(&p.tokens);
+        let words: Vec<&str> = prose.iter().map(|t| t.word.as_str()).collect();
+        assert_eq!(words, vec!["see", "here"]);
+        assert!(prose[1].phrase_break_before);
+    }
+
+    #[test]
+    fn readable_line_leaves_out_markup() {
+        let src = "- Text with *bold*, and #wikilink(\"Daisy Dog\") here.";
+        let p = project(src);
+        let (text, offsets) = readable_line(src, &p.tokens, 0);
+        assert_eq!(text, "Text with bold, and Daisy Dog here");
+        // Each token's offset finds its word in the text.
+        for (i, offset) in offsets {
+            let word = &p.tokens[i].word;
+            assert_eq!(text[offset..].to_lowercase().find(word.as_str()), Some(0));
+        }
     }
 
     #[test]

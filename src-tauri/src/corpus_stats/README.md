@@ -30,18 +30,14 @@ Where probabilities are estimated from corpus-wide counts. High PMI = a meaningf
 
 ### Composite Scoring
 
-For a given note's neighborhood (all notes within N hops on the link graph), candidate terms are ranked by:
-
-```
-score = pmi_weight × normalized_pmi        (bigrams only)
-      + tfidf_weight × avg_tfidf_in_neighborhood
-      + proximity_weight × (neighborhood_docs_containing / neighborhood_size)
-
-bigrams additionally × bigram_boost         (multi-word phrases rank higher)
-```
-
-Default weights: PMI 0.4, TF-IDF 0.3, proximity 0.3, bigram_boost 1.6. These
-can be tuned via `MycelialConfig`.
+Each candidate's score blends its distinctiveness (TF-IDF for a word, NPMI for
+a phrase), its anchor-weighted presence in the neighbourhood, its *focus* (how
+much of its use lies in notes close to the anchor) and its *specificity* (how
+rare its words are), with boosts for two- and three-word phrases. Candidate
+rules (no fragments of longer phrases, no numbers, stricter gates for single
+words) and the diversity selection are described, with the current weights, in
+[`documentation/developer/subsystems/mycelial-view.md`](../../../documentation/developer/subsystems/mycelial-view.md).
+Tune against a real notebox with the `mycelial_bench` example.
 
 ### The neighborhood
 

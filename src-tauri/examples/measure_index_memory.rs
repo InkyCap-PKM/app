@@ -26,10 +26,13 @@
 //! plan), and with `MALLOC_ARENA_MAX=2` set to see how much of the figure is
 //! allocator overhead.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Instant;
 
 use inkycap_lib::state::AppState;
+
+#[path = "support/scratch_notebox.rs"]
+mod scratch_notebox;
 
 fn main() {
     let source = std::env::args()
@@ -39,19 +42,9 @@ fn main() {
     assert!(source.is_dir(), "not a folder: {}", source.display());
 
     let scratch = tempfile::tempdir().expect("temporary folder");
-    for (var, name) in [
-        ("XDG_CONFIG_HOME", "config"),
-        ("XDG_CACHE_HOME", "cache"),
-        ("XDG_DATA_HOME", "data"),
-    ] {
-        let dir = scratch.path().join(name);
-        std::fs::create_dir_all(&dir).expect("scratch folder");
-        // Set before any thread starts, so no other code is reading the
-        // environment at the same time.
-        std::env::set_var(var, &dir);
-    }
+    scratch_notebox::isolate_app_folders(scratch.path());
     let notebox = scratch.path().join("notebox");
-    let notes = copy_notebox(&source, &notebox);
+    let notes = scratch_notebox::copy_notebox(&source, &notebox, false);
     println!("copied {notes} notes to a temporary notebox");
     report("before opening", false);
 
@@ -120,28 +113,6 @@ fn resident_kb() -> f64 {
 fn trim() {
     inkycap_lib::memory::return_free_memory();
 }
-/// Copy every non-hidden file and folder from `from` into `to`, returning
-/// the number of `.typ` notes copied.
-fn copy_notebox(from: &Path, to: &Path) -> usize {
-    let mut notes = 0;
-    let walker = walkdir::WalkDir::new(from)
-        .into_iter()
-        .filter_entry(|e| e.depth() == 0 || !e.file_name().to_string_lossy().starts_with('.'));
-    for entry in walker.filter_map(Result::ok) {
-        let rel = entry.path().strip_prefix(from).expect("inside the notebox");
-        let target = to.join(rel);
-        if entry.file_type().is_dir() {
-            std::fs::create_dir_all(&target).expect("create folder");
-        } else if entry.file_type().is_file() {
-            std::fs::copy(entry.path(), &target).expect("copy file");
-            if target.extension().is_some_and(|e| e == "typ") {
-                notes += 1;
-            }
-        }
-    }
-    notes
-}
-
 /// Print resident memory now and, when `with_peak`, the peak since the last
 /// [`reset_peak`].
 fn report(label: &str, with_peak: bool) {

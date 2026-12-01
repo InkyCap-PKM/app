@@ -27,9 +27,9 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::commands::flow::{bfs_link_graph, FlowEdge, FlowNode};
-use crate::corpus_stats::MycelialConfig;
+use crate::corpus_stats::{score_key, MycelialConfig};
 use crate::errors::InkyCapError;
-use crate::state::AppState;
+use crate::state::{AppState, NoteboxSession};
 use crate::storage::local::LocalNoteboxStorage;
 use crate::storage::traits::NoteboxStorage;
 use crate::storage::{sanitize_notebox_arg, to_frontend_string};
@@ -91,6 +91,10 @@ pub struct EmergentConcept {
     pub is_bigram: bool,
     /// Notes where the concept surfaced.
     pub mentions: Vec<SourceMention>,
+    /// What the score was built from, for developer tools; not sent to the
+    /// view.
+    #[serde(skip)]
+    pub score_parts: crate::corpus_stats::ScoreParts,
 }
 
 /// A stopword that would otherwise have been an emergent concept, shown in
@@ -180,7 +184,7 @@ pub struct MycelialData {
 
 /// Build the Mycelial View centred on `path`: walk the wikilink graph to
 /// `max_depth`, add the most similar notes, then find latent links and emergent
-/// concepts with their mentions. See the numbered steps below.
+/// concepts with their mentions. See [`build_mycelial_data`].
 #[tauri::command]
 pub async fn get_mycelial_data(
     path: String,
@@ -189,8 +193,20 @@ pub async fn get_mycelial_data(
     window: tauri::WebviewWindow,
 ) -> Result<MycelialData, InkyCapError> {
     let session = state.session(window.label()).await;
+    build_mycelial_data(&session, &path, max_depth).await
+}
+
+/// The analysis behind [`get_mycelial_data`], for one window's notebox
+/// session. Separate from the command so developer tools (the
+/// `mycelial_bench` example) run exactly what the view shows. See the numbered
+/// steps below.
+pub async fn build_mycelial_data(
+    session: &NoteboxSession,
+    path: &str,
+    max_depth: Option<usize>,
+) -> Result<MycelialData, InkyCapError> {
     let max_depth = max_depth.unwrap_or(2).min(3);
-    let center_path = sanitize_notebox_arg(&path)?;
+    let center_path = sanitize_notebox_arg(path)?;
     // The centre's id in the `to_frontend_string` form every node and edge
     // uses. The raw `path` can differ on Windows, which would detach the centre
     // from its edges.
@@ -426,9 +442,8 @@ pub async fn get_mycelial_data(
     }
 
     drafts.sort_by(|a, b| {
-        b.score
-            .partial_cmp(&a.score)
-            .unwrap_or(std::cmp::Ordering::Equal)
+        score_key(b.score)
+            .cmp(&score_key(a.score))
             .then_with(|| a.term.cmp(&b.term))
     });
     let mut drafts = crate::corpus_stats::mmr_select(
@@ -476,6 +491,7 @@ pub async fn get_mycelial_data(
             score: cand.score,
             is_bigram: cand.is_bigram,
             mentions,
+            score_parts: cand.parts,
         });
     }
 
@@ -547,8 +563,8 @@ pub async fn get_mycelial_data(
     //     with a cap on files read.
     let mut by_weight: Vec<(&PathBuf, f64)> = note_weights.iter().map(|(p, w)| (p, *w)).collect();
     by_weight.sort_by(|a, b| {
-        b.1.partial_cmp(&a.1)
-            .unwrap_or(std::cmp::Ordering::Equal)
+        score_key(b.1)
+            .cmp(&score_key(a.1))
             .then_with(|| a.0.cmp(b.0))
     });
     let mut open_questions: Vec<NoteQuestions> = Vec::new();
@@ -695,31 +711,72 @@ fn stem_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// Find the first mention of `term` in a note and return it with a snippet and
-/// its byte range. Uses the `text_projection` tokens, as the corpus engine
-/// does, so the `#note(...)` block and import are never matched.
+/// Find the first mention of `term` in a note's prose and return it with a
+/// snippet and its byte range. Matches the prose tokens the corpus engine
+/// counts, so a term is found where it was counted, never in the `#note(...)`
+/// block, a link target or code.
 async fn resolve_mention(
     storage: &LocalNoteboxStorage,
     path: &Path,
     term: &str,
 ) -> Option<SourceMention> {
+    use crate::search::text_projection::{phrase_matches, project, prose_tokens};
     let content = storage.read_file(path).await.ok()?;
-    let tokens = crate::search::text_projection::project(&content).tokens;
-    let (first, last) = *crate::search::text_projection::phrase_matches(&tokens, term).first()?;
-    let (first, last) = (&tokens[first], &tokens[last]);
-    let snippet = content
-        .lines()
-        .nth(first.line)
-        .map(trim_snippet)
-        .unwrap_or_default();
+    let all_tokens = project(&content).tokens;
+    let prose = prose_tokens(&all_tokens);
+    let (first, last) = *phrase_matches(&prose, term).first()?;
+    let (first, last) = (&prose[first], &prose[last]);
+    // Find the match among all the line's tokens, which the snippet shows
+    // (link targets included, so a sentence naming a page still reads).
+    let match_index = all_tokens
+        .iter()
+        .position(|t| t.line == first.line && t.char_start == first.char_start);
     Some(SourceMention {
         path: to_frontend_string(path),
         name: stem_name(path),
-        snippet,
+        snippet: mention_snippet(&content, &all_tokens, first.line, match_index),
         line: first.line + 1,
         char_start: first.char_start,
         char_end: last.char_end,
     })
+}
+
+/// How much of the line before a match the snippet keeps when the line is too
+/// long to show whole.
+const SNIPPET_LEAD_CHARS: usize = 50;
+
+/// The snippet for a mention: the line as readable text (markup left out, see
+/// [`crate::search::text_projection::readable_line`]). When it's too long to
+/// show whole, it starts a little before the match so the match is shown.
+fn mention_snippet(
+    content: &str,
+    tokens: &[crate::search::text_projection::TextToken],
+    line: usize,
+    match_index: Option<usize>,
+) -> String {
+    let (text, offsets) = crate::search::text_projection::readable_line(content, tokens, line);
+    if text.chars().count() <= SNIPPET_MAX_CHARS {
+        return trim_snippet(&text);
+    }
+    let match_offset = match_index
+        .and_then(|i| offsets.iter().find(|(t, _)| *t == i))
+        .map(|(_, offset)| *offset)
+        .unwrap_or(0);
+    // Start at the first word within the lead distance of the match. Token
+    // offsets are character boundaries.
+    let start = offsets
+        .iter()
+        .map(|(_, offset)| *offset)
+        .find(|&offset| {
+            text.get(offset..match_offset)
+                .is_some_and(|lead| lead.chars().count() <= SNIPPET_LEAD_CHARS)
+        })
+        .unwrap_or(match_offset);
+    if start == 0 {
+        trim_snippet(&text)
+    } else {
+        format!("…{}", trim_snippet(&text[start..]))
+    }
 }
 
 /// Trim surrounding whitespace and truncate to a printable character budget.
@@ -989,4 +1046,31 @@ pub async fn remove_mycelial_hub_exclusion(
     }
     tokio::fs::write(&file, out).await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_snippet_starts_near_the_match() {
+        let filler = "words before the mention ".repeat(12);
+        let content = format!("{filler}and here is the mycelium network at last");
+        let tokens = crate::search::text_projection::project(&content).tokens;
+        let at = tokens.iter().position(|t| t.word == "mycelium");
+        let snippet = mention_snippet(&content, &tokens, 0, at);
+        assert!(snippet.starts_with('…'), "{snippet}");
+        assert!(snippet.contains("mycelium network"), "{snippet}");
+    }
+
+    #[test]
+    fn short_snippet_is_the_whole_line() {
+        let content = "A *short* line about the mycelium.";
+        let tokens = crate::search::text_projection::project(content).tokens;
+        let at = tokens.iter().position(|t| t.word == "mycelium");
+        assert_eq!(
+            mention_snippet(content, &tokens, 0, at),
+            "A short line about the mycelium"
+        );
+    }
 }

@@ -10,9 +10,13 @@
 //!   separating phrases ("epistemic humility") from accidental neighbours ("the
 //!   reason").
 //! - **Scoring** ranks candidates in a note's neighbourhood (linked and similar
-//!   notes) by a weighted blend of TF-IDF, NPMI and proximity, where each
-//!   neighbouring note's vote is weighted by its similarity to the anchor. MMR
-//!   selection then spreads the suggestions across the neighbourhood.
+//!   notes) by a weighted blend of TF-IDF or NPMI, proximity, focus and
+//!   specificity, where each neighbouring note's vote is weighted by its
+//!   similarity to the anchor. MMR selection then spreads the suggestions
+//!   across the neighbourhood.
+//!
+//! Only what the writer wrote counts: see `add_doc` for which tokens feed
+//! word counts and which feed phrases.
 
 pub mod config;
 pub mod stopwords;
@@ -23,7 +27,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::search::text_projection::TextToken;
+use crate::search::text_projection::{prose_tokens, tokens_of_kind, TextToken, TokenKind};
 pub use config::MycelialConfig;
 
 /// Separator used in bigram keys: "word1\x1fword2"
@@ -56,8 +60,9 @@ pub struct CorpusStats {
     pub total_unigrams: usize,
     /// Total number of bigram token pairs across the corpus
     pub total_bigrams: usize,
-    /// Per-document unique unigram sets (for neighborhood membership queries)
-    doc_unigrams: HashMap<PathBuf, HashSet<String>>,
+    /// Per-document term counts, for neighbourhood membership, term frequency
+    /// and exact subtraction on removal
+    doc_unigrams: HashMap<PathBuf, HashMap<String, usize>>,
     /// Per-document bigram occurrence lists (for count subtraction on removal)
     doc_bigrams: HashMap<PathBuf, Vec<String>>,
     /// Per-document unique bigram sets (for fast neighborhood membership queries)
@@ -82,6 +87,32 @@ pub struct EmergentConcept {
     pub source_notes: Vec<String>,
     pub doc_count: usize,
     pub is_bigram: bool,
+    /// What `score` was built from, for tuning.
+    pub parts: ScoreParts,
+}
+
+/// The parts an emergent concept's score was built from. Kept for tuning: the
+/// `mycelial_bench` example prints them. Not shown in the view.
+#[derive(Debug, Clone, Copy, Default, Serialize)]
+pub struct ScoreParts {
+    /// How distinctive the term is, in [0, 1]: TF-IDF scaled to the run's
+    /// maximum for a single word, phrase cohesion (NPMI) for a phrase.
+    pub distinct: f64,
+    /// Weighted share of the neighbourhood's notes that contain the term, in
+    /// [0, 1].
+    pub presence: f64,
+    /// How much of the term's use is close to the anchor, in (0, 1]: the
+    /// weights of the neighbourhood notes containing it over the number of
+    /// notes containing it anywhere.
+    pub focus: f64,
+    /// How rare the term's words are in the notebox, in [0, 1]: their average
+    /// IDF over the largest possible. Common words ("meeting", "variety") make
+    /// stock phrases rather than ideas.
+    pub specificity: f64,
+    /// Multiplier for the term's length in words.
+    pub boost: f64,
+    /// The blended score, before diversity selection and scaling.
+    pub raw: f64,
 }
 
 /// A latent-link candidate: a recurring term that matches an existing page, so
@@ -158,32 +189,38 @@ impl CorpusStats {
         stats
     }
 
-    /// Add a document's contribution to corpus statistics.
+    /// Add a document's contribution to corpus statistics. Link targets, tag
+    /// and file names and code are left out: they name things the writer
+    /// already linked or labelled. Heading words count as words, since they
+    /// say what a note is about, but never form phrases: a heading is a label,
+    /// often one a template put in many notes.
     fn add_doc(&mut self, path: &Path, tokens: &[TextToken]) {
         self.total_docs += 1;
+        let word_tokens = tokens_of_kind(tokens, |k| {
+            matches!(k, TokenKind::Prose | TokenKind::Heading)
+        });
+        let tokens = prose_tokens(tokens);
 
-        let words: Vec<String> = tokens
-            .iter()
-            .map(|t| t.word.to_lowercase())
-            .filter(|w| w.len() >= 2 && !self.stopwords.contains(w.as_str()))
-            .collect();
+        let mut term_counts: HashMap<String, usize> = HashMap::new();
+        for token in &word_tokens {
+            let word = token.word.to_lowercase();
+            if is_counted_word(&word, &self.stopwords) {
+                *term_counts.entry(word).or_insert(0) += 1;
+            }
+        }
 
-        let word_count = words.len();
+        let word_count: usize = term_counts.values().sum();
         self.total_unigrams += word_count;
         self.doc_word_count.insert(path.to_path_buf(), word_count);
 
         // Unigram document frequency + corpus counts
-        let mut seen_unigrams: HashSet<String> = HashSet::new();
-        for word in &words {
-            *self.unigram_count.entry(word.clone()).or_insert(0) += 1;
-            seen_unigrams.insert(word.clone());
-        }
-        for word in &seen_unigrams {
+        for (word, &n) in &term_counts {
+            *self.unigram_count.entry(word.clone()).or_insert(0) += n;
             *self.doc_freq.entry(word.clone()).or_insert(0) += 1;
         }
 
         // Bigrams: adjacent non-stopword tokens on the same line
-        let bigrams_vec = extract_bigrams_from_tokens(tokens, &self.stopwords);
+        let bigrams_vec = extract_bigrams_from_tokens(&tokens, &self.stopwords);
         self.total_bigrams += bigrams_vec.len();
         let mut seen_bigrams: HashSet<String> = HashSet::new();
         for bg in &bigrams_vec {
@@ -195,7 +232,7 @@ impl CorpusStats {
         }
 
         // Trigrams: three adjacent non-stopword tokens on the same line.
-        let trigrams_vec = extract_trigrams_from_tokens(tokens, &self.stopwords);
+        let trigrams_vec = extract_trigrams_from_tokens(&tokens, &self.stopwords);
         let mut seen_trigrams: HashSet<String> = HashSet::new();
         for tg in &trigrams_vec {
             *self.trigram_count.entry(tg.clone()).or_insert(0) += 1;
@@ -206,7 +243,7 @@ impl CorpusStats {
         }
 
         // Store for incremental subtraction and neighborhood queries
-        self.doc_unigrams.insert(path.to_path_buf(), seen_unigrams);
+        self.doc_unigrams.insert(path.to_path_buf(), term_counts);
         self.doc_bigrams.insert(path.to_path_buf(), bigrams_vec);
         self.doc_bigram_sets
             .insert(path.to_path_buf(), seen_bigrams);
@@ -229,14 +266,20 @@ impl CorpusStats {
             self.total_unigrams = self.total_unigrams.saturating_sub(wc);
         }
 
-        // Subtract unigram doc_freq
+        // Subtract unigram counts and doc_freq. Every occurrence is
+        // subtracted, so a note saved many times counts once.
         if let Some(unigrams) = self.doc_unigrams.remove(path) {
-            for word in &unigrams {
+            for (word, n) in &unigrams {
+                if let Some(count) = self.unigram_count.get_mut(word) {
+                    *count = count.saturating_sub(*n);
+                    if *count == 0 {
+                        self.unigram_count.remove(word);
+                    }
+                }
                 if let Some(count) = self.doc_freq.get_mut(word) {
                     *count = count.saturating_sub(1);
                     if *count == 0 {
                         self.doc_freq.remove(word);
-                        self.unigram_count.remove(word);
                     }
                 }
             }
@@ -387,14 +430,15 @@ impl CorpusStats {
         }
     }
 
-    /// TF-IDF vector and its norm for one document. `doc_unigrams` holds term
-    /// sets, so term frequency is approximated as 1/word_count, as in
-    /// `avg_tfidf_in_neighborhood`. `None` for an unindexed or empty document.
+    /// TF-IDF vector and its norm for one document. Each term present weighs
+    /// its IDF over the word count; how often it occurs is left out, so
+    /// similarity rests on shared vocabulary rather than repetition. `None`
+    /// for an unindexed or empty document.
     fn doc_vector(&self, path: &Path) -> Option<(HashMap<&str, f64>, f64)> {
         let terms = self.doc_unigrams.get(path)?;
         let wc = self.doc_word_count.get(path).copied().unwrap_or(1).max(1) as f64;
         let vec: HashMap<&str, f64> = terms
-            .iter()
+            .keys()
             .map(|t| (t.as_str(), self.idf(t) / wc))
             .collect();
         let norm: f64 = vec.values().map(|w| w * w).sum::<f64>().sqrt();
@@ -419,7 +463,7 @@ impl CorpusStats {
         let wc = self.doc_word_count.get(path).copied().unwrap_or(1).max(1) as f64;
         let mut dot = 0.0;
         let mut norm_sq = 0.0;
-        for t in terms {
+        for t in terms.keys() {
             let w = self.idf(t) / wc;
             norm_sq += w * w;
             if let Some(cw) = center_vec.get(t.as_str()) {
@@ -456,8 +500,8 @@ impl CorpusStats {
         }
         // Path tiebreak keeps equal-similarity results deterministic.
         scored.sort_by(|a, b| {
-            b.0.partial_cmp(&a.0)
-                .unwrap_or(std::cmp::Ordering::Equal)
+            score_key(b.0)
+                .cmp(&score_key(a.0))
                 .then_with(|| a.1.cmp(b.1))
         });
         scored
@@ -512,8 +556,8 @@ impl CorpusStats {
             (sb, sa)
         };
         let mut shared: Vec<&String> = small
-            .iter()
-            .filter(|t| large.contains(*t) && !self.stopwords.contains(t.as_str()))
+            .keys()
+            .filter(|t| large.contains_key(*t) && !self.stopwords.contains(t.as_str()))
             .collect();
         shared.sort_by(|x, y| {
             self.idf(y)
@@ -580,20 +624,7 @@ impl CorpusStats {
                 // Short names: exact key lookup in the indexed n-gram sets,
                 // with the corpus df tables driving the ubiquity guard.
                 let key = words.join(BIGRAM_SEP_STR);
-                let (sets, df) = match words.len() {
-                    1 => (
-                        &self.doc_unigrams,
-                        self.doc_freq.get(&key).copied().unwrap_or(0),
-                    ),
-                    2 => (
-                        &self.doc_bigram_sets,
-                        self.bigram_doc_freq.get(&key).copied().unwrap_or(0),
-                    ),
-                    _ => (
-                        &self.doc_trigram_sets,
-                        self.trigram_doc_freq.get(&key).copied().unwrap_or(0),
-                    ),
-                };
+                let df = self.ngram_doc_freq(&key, words.len());
                 if df == 0 {
                     continue;
                 }
@@ -602,7 +633,13 @@ impl CorpusStats {
                 if self.total_docs >= GROWING_CORPUS_DOCS / 2 && df > max_doc_freq {
                     continue;
                 }
-                let (wprox, count, source_notes) = self.weighted_presence(&key, note_weights, sets);
+                let Presence {
+                    share: wprox,
+                    count,
+                    notes: source_notes,
+                    ..
+                } = self
+                    .weighted_presence(note_weights, |p| self.doc_contains(p, &key, words.len()));
                 if count == 0 {
                     continue;
                 }
@@ -638,8 +675,16 @@ impl CorpusStats {
                 if self.total_docs >= GROWING_CORPUS_DOCS / 2 && min_tri_df > max_doc_freq {
                     continue;
                 }
-                let (wprox, count, source_notes) =
-                    self.phrase_presence_via_trigrams(&tri_keys, note_weights);
+                let Presence {
+                    share: wprox,
+                    count,
+                    notes: source_notes,
+                    ..
+                } = self.weighted_presence(note_weights, |p| {
+                    self.doc_trigram_sets
+                        .get(p)
+                        .is_some_and(|s| tri_keys.iter().all(|k| s.contains(k)))
+                });
                 if count == 0 {
                     continue;
                 }
@@ -656,6 +701,8 @@ impl CorpusStats {
                 distinct,
                 distinct_is_tfidf,
                 wprox,
+                focus: 0.0,
+                specificity: 0.0,
                 // No length boost: the boost favours unnamed phrases, an
                 // emergent-bucket concern; latent ranks within its own bucket.
                 boost: 1.0,
@@ -666,137 +713,49 @@ impl CorpusStats {
             });
         }
 
-        // Emergent unigrams.
-        if thresholds.emergent_enabled && config.include_unigrams {
-            for (term, &df) in &self.doc_freq {
-                if df < thresholds.min_doc_freq || df > max_doc_freq {
-                    continue;
+        // Emergent concepts: recurring words and phrases with no page, one
+        // pass per phrase length. `tfidf_scale` collects the TF-IDF scale
+        // single-word scores are measured against (see the blend below).
+        let mut tfidf_scale = 0.0_f64;
+        if thresholds.emergent_enabled {
+            let extensions = self.extension_counts(note_weights);
+            for len in 1..=3 {
+                let included = match len {
+                    1 => config.include_unigrams,
+                    2 => config.include_bigrams,
+                    _ => config.include_trigrams,
+                };
+                if included {
+                    self.emergent_candidates(
+                        len,
+                        note_weights,
+                        existing_pages,
+                        config,
+                        &thresholds,
+                        max_doc_freq,
+                        &extensions,
+                        &mut candidates,
+                        &mut excluded,
+                        &mut tfidf_scale,
+                    );
                 }
-                if self.stopwords.contains(term) {
-                    // A stopword that recurs like an emergent concept (and isn't
-                    // a page) is recorded as suppressed, so the UI can offer to
-                    // rescue it.
-                    let (wprox, count, _) =
-                        self.weighted_presence(term, note_weights, &self.doc_unigrams);
-                    if count >= config.min_neighborhood_presence
-                        && !existing_pages.contains_key(term)
-                    {
-                        let avg_tfidf = self.avg_tfidf_weighted(term, note_weights);
-                        let score =
-                            config.tfidf_weight * avg_tfidf + config.proximity_weight * wprox;
-                        if score > 0.0 {
-                            excluded.push(ExcludedTerm {
-                                term: term.clone(),
-                                score,
-                                doc_count: count,
-                                source: if stopwords::is_builtin_stopword(term) {
-                                    "builtin".to_string()
-                                } else {
-                                    "user".to_string()
-                                },
-                            });
-                        }
-                    }
-                    continue;
-                }
-                // Existing-page names are the latent pass's business.
-                if existing_pages.contains_key(term) {
-                    continue;
-                }
-                let (wprox, count, source_notes) =
-                    self.weighted_presence(term, note_weights, &self.doc_unigrams);
-                // An emergent concept must recur across the neighborhood —
-                // a term in a single note is just a word.
-                if count < config.min_neighborhood_presence {
-                    continue;
-                }
-                candidates.push(RawCandidate {
-                    term: term.clone(),
-                    distinct: self.avg_tfidf_weighted(term, note_weights),
-                    distinct_is_tfidf: true,
-                    wprox,
-                    boost: 1.0,
-                    source_notes,
-                    doc_count: count,
-                    is_bigram: false,
-                    latent_target: None,
-                });
             }
         }
 
-        // Emergent bigrams.
-        if thresholds.emergent_enabled && config.include_bigrams {
-            for (bigram_key, &count) in &self.bigram_count {
-                if count < thresholds.bigram_min_freq {
-                    continue;
-                }
-                let df = self.bigram_doc_freq.get(bigram_key).copied().unwrap_or(0);
-                if df < thresholds.min_doc_freq || df > max_doc_freq {
-                    continue;
-                }
-                let display_term = bigram_key.replace(BIGRAM_SEP, " ");
-                if existing_pages.contains_key(&display_term) {
-                    continue;
-                }
-                let (wprox, n_count, source_notes) =
-                    self.weighted_presence(bigram_key, note_weights, &self.doc_bigram_sets);
-                if n_count < config.min_neighborhood_presence {
-                    continue;
-                }
-                candidates.push(RawCandidate {
-                    term: display_term,
-                    distinct: self.npmi(bigram_key),
-                    distinct_is_tfidf: false,
-                    wprox,
-                    // Bigrams are the multi-word "unnamed concepts" the view
-                    // is really after, so their composite score is boosted.
-                    boost: config.bigram_boost,
-                    source_notes,
-                    doc_count: n_count,
-                    is_bigram: true,
-                    latent_target: None,
-                });
-            }
-        }
-
-        // Emergent trigrams. Recurring trigrams are the strongest
-        // unnamed-concept signal, hence the largest boost.
-        if thresholds.emergent_enabled && config.include_trigrams {
-            for trigram_key in self.trigram_count.keys() {
-                let df = self.trigram_doc_freq.get(trigram_key).copied().unwrap_or(0);
-                if df < thresholds.trigram_min_freq || df > max_doc_freq {
-                    continue;
-                }
-                let display_term = trigram_key.replace(BIGRAM_SEP, " ");
-                if existing_pages.contains_key(&display_term) {
-                    continue;
-                }
-                let (wprox, n_count, source_notes) =
-                    self.weighted_presence(trigram_key, note_weights, &self.doc_trigram_sets);
-                if n_count < config.min_neighborhood_presence {
-                    continue;
-                }
-                candidates.push(RawCandidate {
-                    term: display_term,
-                    distinct: self.trigram_cohesion(trigram_key),
-                    distinct_is_tfidf: false,
-                    wprox,
-                    boost: config.trigram_boost,
-                    source_notes,
-                    doc_count: n_count,
-                    is_bigram: true,
-                    latent_target: None,
-                });
-            }
-        }
+        // Candidates were gathered in hash-map order, which varies between
+        // runs; sort them so the steps below see them in the same order.
+        candidates.sort_by(|a, b| a.term.cmp(&b.term));
 
         // Blend: scale TF-IDF by the run's maximum to match the [0, 1]
         // components, then apply the weights and n-gram boosts.
+        // The scale includes words the single-word rules later turned away,
+        // so a one-word page name (latent) is measured against the same scale
+        // however many single words are suggested.
         let max_tfidf = candidates
             .iter()
             .filter(|c| c.distinct_is_tfidf)
             .map(|c| c.distinct)
-            .fold(0.0_f64, f64::max);
+            .fold(tfidf_scale, f64::max);
         let mut emergent: Vec<EmergentConcept> = Vec::new();
         let mut latent: Vec<LatentCandidate> = Vec::new();
         for c in candidates {
@@ -810,8 +769,15 @@ impl CorpusStats {
             } else {
                 (c.distinct, config.pmi_weight)
             };
-            let score =
-                c.boost * (distinct_weight * distinct_n + config.proximity_weight * c.wprox);
+            // Focus and specificity apply to emergent concepts only; latent
+            // links rank by name match and presence.
+            let focus_part = if c.latent_target.is_none() {
+                config.focus_weight * c.focus + config.specificity_weight * c.specificity
+            } else {
+                0.0
+            };
+            let score = c.boost
+                * (distinct_weight * distinct_n + config.proximity_weight * c.wprox + focus_part);
             if score <= 0.0 {
                 continue;
             }
@@ -830,6 +796,14 @@ impl CorpusStats {
                     source_notes: c.source_notes,
                     doc_count: c.doc_count,
                     is_bigram: c.is_bigram,
+                    parts: ScoreParts {
+                        distinct: distinct_n,
+                        presence: c.wprox,
+                        focus: c.focus,
+                        specificity: c.specificity,
+                        boost: c.boost,
+                        raw: score,
+                    },
                 }),
             }
         }
@@ -837,6 +811,7 @@ impl CorpusStats {
         // Merge overlapping shingles ("a b c" + "b c d" → "a b c d") into one
         // phrase before ranking.
         stitch_overlapping_shingles(&mut emergent);
+        merge_duplicate_terms(&mut emergent);
 
         // Drop phrases already covered by a page: an exact name only the
         // stitcher reassembled, or a phrase inside a neighbourhood page's
@@ -847,12 +822,16 @@ impl CorpusStats {
             .collect();
         suppress_existing_page_phrases(&mut emergent, existing_pages, &neighborhood_pages);
 
+        // Show fewer suggestions rather than weak ones: drop any far below the
+        // best.
+        let best = emergent.iter().map(|c| c.score).fold(0.0_f64, f64::max);
+        emergent.retain(|c| c.score >= config.min_relative_score * best);
+
         // Sort by score, then term, for a stable order, then fill the emergent
         // slots by MMR.
         emergent.sort_by(|a, b| {
-            b.score
-                .partial_cmp(&a.score)
-                .unwrap_or(std::cmp::Ordering::Equal)
+            score_key(b.score)
+                .cmp(&score_key(a.score))
                 .then_with(|| a.term.cmp(&b.term))
         });
         let mut emergent = mmr_select(
@@ -867,17 +846,15 @@ impl CorpusStats {
         // Latent keeps extra candidates and raw scores for the command layer
         // (see `analyze_neighborhood`).
         latent.sort_by(|a, b| {
-            b.score
-                .partial_cmp(&a.score)
-                .unwrap_or(std::cmp::Ordering::Equal)
+            score_key(b.score)
+                .cmp(&score_key(a.score))
                 .then_with(|| a.term.cmp(&b.term))
         });
         latent.truncate(config.top_k * 3);
 
         excluded.sort_by(|a, b| {
-            b.score
-                .partial_cmp(&a.score)
-                .unwrap_or(std::cmp::Ordering::Equal)
+            score_key(b.score)
+                .cmp(&score_key(a.score))
                 .then_with(|| a.term.cmp(&b.term))
         });
         excluded.truncate(config.top_k);
@@ -889,23 +866,20 @@ impl CorpusStats {
         }
     }
 
-    /// For one term across the neighbourhood: the weighted presence (weight of
-    /// containing notes / total weight, in [0, 1]), the count of containing
-    /// notes, and their sorted list. `sets` is `doc_unigrams`, `doc_bigram_sets`
-    /// or `doc_trigram_sets`.
+    /// Where one term occurs in the neighbourhood. `contains` tells whether a
+    /// note has the term.
     fn weighted_presence(
         &self,
-        term: &str,
         note_weights: &HashMap<PathBuf, f64>,
-        sets: &HashMap<PathBuf, HashSet<String>>,
-    ) -> (f64, usize, Vec<String>) {
+        contains: impl Fn(&Path) -> bool,
+    ) -> Presence {
         let mut weight_sum = 0.0;
         let mut total_weight = 0.0;
         let mut count = 0usize;
         let mut notes: Vec<String> = Vec::new();
         for (path, w) in note_weights {
             total_weight += w;
-            if sets.get(path.as_path()).is_some_and(|s| s.contains(term)) {
+            if contains(path) {
                 weight_sum += w;
                 count += 1;
                 notes.push(crate::storage::to_frontend_string(path));
@@ -913,46 +887,233 @@ impl CorpusStats {
         }
         // Sort so results (and the Mycelial layout) are stable.
         notes.sort();
-        let wprox = if total_weight > 0.0 {
-            weight_sum / total_weight
-        } else {
-            0.0
-        };
-        (wprox, count, notes)
+        Presence {
+            share: if total_weight > 0.0 {
+                weight_sum / total_weight
+            } else {
+                0.0
+            },
+            weight: weight_sum,
+            count,
+            notes,
+        }
     }
 
-    /// Weighted presence of a phrase of 4+ words, found through its overlapping
-    /// trigrams (see `stitch_overlapping_shingles`). `tri_keys` are
-    /// `BIGRAM_SEP`-joined trigram keys. Returns (weighted presence,
-    /// containing-doc count, sorted source notes).
-    fn phrase_presence_via_trigrams(
-        &self,
-        tri_keys: &[String],
-        note_weights: &HashMap<PathBuf, f64>,
-    ) -> (f64, usize, Vec<String>) {
-        let mut weight_sum = 0.0;
-        let mut total_weight = 0.0;
-        let mut count = 0usize;
-        let mut notes: Vec<String> = Vec::new();
-        for (path, w) in note_weights {
-            total_weight += w;
-            let contains_all = self
+    /// Whether the note at `path` contains the `len`-word term `key`
+    /// (`BIGRAM_SEP`-joined).
+    fn doc_contains(&self, path: &Path, key: &str, len: usize) -> bool {
+        match len {
+            1 => self
+                .doc_unigrams
+                .get(path)
+                .is_some_and(|m| m.contains_key(key)),
+            2 => self
+                .doc_bigram_sets
+                .get(path)
+                .is_some_and(|s| s.contains(key)),
+            _ => self
                 .doc_trigram_sets
-                .get(path.as_path())
-                .is_some_and(|s| tri_keys.iter().all(|k| s.contains(k)));
-            if contains_all {
-                weight_sum += w;
-                count += 1;
-                notes.push(crate::storage::to_frontend_string(path));
+                .get(path)
+                .is_some_and(|s| s.contains(key)),
+        }
+    }
+
+    /// How many notes contain the `len`-word term `key`.
+    fn ngram_doc_freq(&self, key: &str, len: usize) -> usize {
+        let table = match len {
+            1 => &self.doc_freq,
+            2 => &self.bigram_doc_freq,
+            _ => &self.trigram_doc_freq,
+        };
+        table.get(key).copied().unwrap_or(0)
+    }
+
+    /// How many times the `len`-word term `key` occurs in the notebox.
+    fn ngram_count(&self, key: &str, len: usize) -> usize {
+        let table = match len {
+            1 => &self.unigram_count,
+            2 => &self.bigram_count,
+            _ => &self.trigram_count,
+        };
+        table.get(key).copied().unwrap_or(0)
+    }
+
+    /// For each word and two-word phrase in the neighbourhood's notes, how
+    /// many times its most frequent one-word-longer phrase occurs in the
+    /// notebox ("medical immunization" for "immunization"). Feeds the
+    /// nested-phrase test in [`Self::emergent_candidates`].
+    fn extension_counts(&self, note_weights: &HashMap<PathBuf, f64>) -> HashMap<String, usize> {
+        let mut out: HashMap<String, usize> = HashMap::new();
+        let mut seen: HashSet<&str> = HashSet::new();
+        for path in note_weights.keys() {
+            let longer = [
+                (self.doc_bigram_sets.get(path), &self.bigram_count),
+                (self.doc_trigram_sets.get(path), &self.trigram_count),
+            ];
+            for (set, counts) in longer {
+                for key in set.into_iter().flatten() {
+                    if !seen.insert(key.as_str()) {
+                        continue;
+                    }
+                    let count = counts.get(key).copied().unwrap_or(0);
+                    // The phrase without its last word, and without its first.
+                    let shorter = [
+                        key.rsplit_once(BIGRAM_SEP).map(|(head, _)| head),
+                        key.split_once(BIGRAM_SEP).map(|(_, tail)| tail),
+                    ];
+                    for part in shorter.into_iter().flatten() {
+                        let slot = out.entry(part.to_string()).or_insert(0);
+                        *slot = (*slot).max(count);
+                    }
+                }
             }
         }
-        notes.sort();
-        let wprox = if total_weight > 0.0 {
-            weight_sum / total_weight
-        } else {
-            0.0
+        out
+    }
+
+    /// Emergent-concept candidates of `len` words (1 to 3), added to
+    /// `candidates`. A term qualifies when it recurs in the notebox and the
+    /// neighbourhood (the frequency floors), has no page, contains no number,
+    /// and isn't nearly always part of one longer phrase; a single word must
+    /// also be used more than once in some note. Stopwords that would qualify
+    /// go to `excluded`, so the user can rescue them.
+    #[allow(clippy::too_many_arguments)]
+    fn emergent_candidates(
+        &self,
+        len: usize,
+        note_weights: &HashMap<PathBuf, f64>,
+        existing_pages: &HashMap<String, String>,
+        config: &MycelialConfig,
+        thresholds: &EffectiveThresholds,
+        max_doc_freq: usize,
+        extensions: &HashMap<String, usize>,
+        candidates: &mut Vec<RawCandidate>,
+        excluded: &mut Vec<ExcludedTerm>,
+        tfidf_scale: &mut f64,
+    ) {
+        let (df_table, min_doc_freq, boost) = match len {
+            1 => (&self.doc_freq, thresholds.min_doc_freq, 1.0),
+            2 => (
+                &self.bigram_doc_freq,
+                thresholds.min_doc_freq,
+                config.bigram_boost,
+            ),
+            _ => (
+                &self.trigram_doc_freq,
+                thresholds.trigram_min_freq,
+                config.trigram_boost,
+            ),
         };
-        (wprox, count, notes)
+        for (key, &df) in df_table {
+            if df < min_doc_freq || df > max_doc_freq {
+                continue;
+            }
+            let count = self.ngram_count(key, len);
+            if len == 2 && count < thresholds.bigram_min_freq {
+                continue;
+            }
+            let term = key.replace(BIGRAM_SEP, " ");
+            // Existing-page names are the latent pass's business.
+            if existing_pages.contains_key(&term) {
+                continue;
+            }
+            let presence = self.weighted_presence(note_weights, |p| self.doc_contains(p, key, len));
+            // An emergent concept must recur across the neighbourhood; a term
+            // in a single note is just a word.
+            if presence.count < config.min_neighborhood_presence {
+                continue;
+            }
+            if len == 1 && self.stopwords.contains(key) {
+                // A stopword that recurs like an emergent concept is recorded
+                // as suppressed, so the UI can offer to rescue it.
+                let avg_tfidf = self.avg_tfidf_weighted(key, note_weights);
+                let score =
+                    config.tfidf_weight * avg_tfidf + config.proximity_weight * presence.share;
+                if score > 0.0 {
+                    excluded.push(ExcludedTerm {
+                        term,
+                        score,
+                        doc_count: presence.count,
+                        source: if stopwords::is_builtin_stopword(key) {
+                            "builtin".to_string()
+                        } else {
+                            "user".to_string()
+                        },
+                    });
+                }
+                continue;
+            }
+            // A single word's TF-IDF, measured before the rules below so the
+            // scale is the same whichever words they turn away.
+            let tfidf = (len == 1).then(|| self.avg_tfidf_weighted(key, note_weights));
+            if let Some(t) = tfidf {
+                *tfidf_scale = tfidf_scale.max(t);
+            }
+            // Dates, years and ID numbers aren't concepts.
+            if key
+                .split(BIGRAM_SEP)
+                .any(|w| w.chars().all(|c| c.is_ascii_digit()))
+            {
+                continue;
+            }
+            // A word or phrase that nearly always occurs inside one longer
+            // phrase is a fragment of it (part of a name, or of a longer
+            // expression); the longer phrase is the candidate instead.
+            let longest_extension = extensions.get(key.as_str()).copied().unwrap_or(0);
+            if count > 0 && longest_extension as f64 >= config.nested_phrase_ratio * count as f64 {
+                continue;
+            }
+            // How much of the term's use is close to the anchor: the weights
+            // of the neighbourhood notes containing it over the number of
+            // notes containing it anywhere.
+            let focus = (presence.weight / df as f64).min(1.0);
+            // A single word must be a topic near the anchor: used more than
+            // once in some note, and not mostly elsewhere in the notebox.
+            if len == 1
+                && (focus < config.min_single_word_focus
+                    || !self.repeated_in_some_note(key, note_weights))
+            {
+                continue;
+            }
+            let distinct = match (len, tfidf) {
+                (_, Some(t)) => t,
+                (2, None) => self.npmi(key),
+                _ => self.trigram_cohesion(key),
+            };
+            candidates.push(RawCandidate {
+                term,
+                distinct,
+                distinct_is_tfidf: len == 1,
+                wprox: presence.share,
+                focus,
+                specificity: self.specificity(key),
+                boost,
+                source_notes: presence.notes,
+                doc_count: presence.count,
+                is_bigram: len > 1,
+                latent_target: None,
+            });
+        }
+    }
+
+    /// How rare a term's words are in the notebox: their average IDF over the
+    /// IDF of a word found in a single note, in [0, 1].
+    fn specificity(&self, key: &str) -> f64 {
+        let max_idf = (self.total_docs.max(2) as f64).ln();
+        let words: Vec<&str> = key.split(BIGRAM_SEP).collect();
+        let sum: f64 = words.iter().map(|w| self.idf(w)).sum();
+        (sum / words.len() as f64 / max_idf).clamp(0.0, 1.0)
+    }
+
+    /// Whether `term` occurs at least twice in one of the neighbourhood's
+    /// notes.
+    fn repeated_in_some_note(&self, term: &str, note_weights: &HashMap<PathBuf, f64>) -> bool {
+        note_weights.keys().any(|path| {
+            self.doc_unigrams
+                .get(path)
+                .and_then(|m| m.get(term))
+                .is_some_and(|&n| n >= 2)
+        })
     }
 
     /// Phrase cohesion of a trigram: the weaker of its two adjacent-pair
@@ -967,26 +1128,27 @@ impl CorpusStats {
         a.min(b)
     }
 
-    /// Average TF-IDF of a term over the neighborhood notes containing it.
+    /// Average TF-IDF of a term over the neighbourhood notes containing it,
+    /// using how often each note uses it.
     fn avg_tfidf_weighted(&self, term: &str, note_weights: &HashMap<PathBuf, f64>) -> f64 {
         let mut sum = 0.0;
         let mut count = 0usize;
 
         for path in note_weights.keys() {
-            let Some(unigrams) = self.doc_unigrams.get(path.as_path()) else {
+            let Some(&n) = self
+                .doc_unigrams
+                .get(path.as_path())
+                .and_then(|m| m.get(term))
+            else {
                 continue;
             };
-            if !unigrams.contains(term) {
-                continue;
-            }
             let doc_wc = self
                 .doc_word_count
                 .get(path.as_path())
                 .copied()
                 .unwrap_or(1)
                 .max(1);
-            let tfidf = self.tfidf(term, 1, doc_wc);
-            sum += tfidf;
+            sum += self.tfidf(term, n, doc_wc);
             count += 1;
         }
 
@@ -1037,6 +1199,19 @@ fn effective_thresholds(config: &MycelialConfig, total_docs: usize) -> Effective
     }
 }
 
+/// Where a term occurs in a neighbourhood, from
+/// [`CorpusStats::weighted_presence`].
+struct Presence {
+    /// Weight of the notes containing it over the total weight, in [0, 1].
+    share: f64,
+    /// Total weight of the notes containing it.
+    weight: f64,
+    /// How many notes contain it.
+    count: usize,
+    /// Those notes, sorted, in `to_frontend_string` form.
+    notes: Vec<String>,
+}
+
 /// A candidate from the first pass of `analyze_neighborhood`, with raw score
 /// components.
 struct RawCandidate {
@@ -1048,6 +1223,12 @@ struct RawCandidate {
     distinct_is_tfidf: bool,
     /// Anchor-weighted neighborhood presence, already in [0, 1].
     wprox: f64,
+    /// Share of the term's notes that are in the neighbourhood (emergent
+    /// only; see `ScoreParts::focus`).
+    focus: f64,
+    /// How rare its words are (emergent only; see
+    /// `ScoreParts::specificity`).
+    specificity: f64,
     /// Length boost (1.0 / `bigram_boost` / `trigram_boost`).
     boost: f64,
     source_notes: Vec<String>,
@@ -1057,9 +1238,20 @@ struct RawCandidate {
     latent_target: Option<String>,
 }
 
-/// Greedy MMR selection: repeatedly take the candidate with the best `score − λ
-/// · max Jaccard overlap` of its source notes with those already selected, so
-/// one dense pair of notes can't fill every slot. Pass items sorted (score
+/// A score as an integer for comparing. The same score added up in a
+/// different order (hash-map order varies between runs) can differ in its last
+/// bits, which would let a tie fall differently on each run; rounding to nine
+/// decimal places makes such scores equal, so ties fall to the caller's
+/// tiebreak. Rounding keeps comparisons consistent, as sorting requires.
+pub(crate) fn score_key(score: f64) -> i64 {
+    (score * 1e9).round() as i64
+}
+
+/// Greedy MMR selection: repeatedly take the candidate with the best `score ·
+/// (1 − λ · max Jaccard overlap)` of its source notes with those already
+/// selected, so one dense pair of notes (such as a passage copied into two
+/// notes) can't fill every slot. The penalty is a share of the score, so it
+/// works the same whatever the scores' scale. Pass items sorted (score
 /// desc, term asc) for deterministic ties; output is in selection order.
 pub(crate) fn mmr_select<T>(
     mut items: Vec<T>,
@@ -1075,13 +1267,13 @@ pub(crate) fn mmr_select<T>(
     let mut selected: Vec<T> = Vec::new();
     while selected.len() < k && !items.is_empty() {
         let mut best_i = 0usize;
-        let mut best_v = f64::NEG_INFINITY;
+        let mut best_v = i64::MIN;
         for (i, item) in items.iter().enumerate() {
             let overlap = selected
                 .iter()
                 .map(|s| jaccard(sources_of(s), sources_of(item)))
                 .fold(0.0_f64, f64::max);
-            let v = score_of(item) - lambda * overlap;
+            let v = score_key(score_of(item) * (1.0 - lambda * overlap));
             if v > best_v {
                 best_v = v;
                 best_i = i;
@@ -1111,11 +1303,12 @@ fn jaccard(a: &[String], b: &[String]) -> f64 {
 /// Drop emergent concepts an existing page already covers:
 ///   * **exact match**: the concept is a page's name. Shorter phrases are
 ///     caught earlier through `existing_pages`; this catches longer ones the
-///     stitcher reassembled ("charles van den heuvel").
-///   * **subphrase**: a multi-word concept inside a longer page name that is
-///     in the neighbourhood (e.g. "collection development" inside a linked
-///     "Collection Development Team"). Single words are never dropped this
-///     way; they sit inside too many titles.
+///     stitcher reassembled ("open access publishing policy").
+///   * **subphrase**: a concept inside a longer page name that is in the
+///     neighbourhood (e.g. "collection development" inside a linked
+///     "Collection Development Team", or one word of a nearby page's name).
+///     Only neighbourhood pages count, so a word isn't dropped for sitting in
+///     some unrelated title.
 ///
 /// Terms are lowercased on both sides, so matching ignores case.
 fn suppress_existing_page_phrases(
@@ -1142,8 +1335,7 @@ fn suppress_existing_page_phrases(
             if pw.as_slice() == cw.as_slice() {
                 return false; // exact existing page
             }
-            if cw.len() >= 2
-                && pw.len() > cw.len()
+            if pw.len() > cw.len()
                 && neighborhood_pages.contains(*path)
                 && pw.windows(cw.len()).any(|w| w == cw.as_slice())
             {
@@ -1234,10 +1426,17 @@ fn stitch_overlapping_shingles(emergent: &mut Vec<EmergentConcept>) {
         for &i in &chain[1..] {
             stitched.push(*words[i].last().unwrap());
         }
-        let score = chain
+        let best = chain
             .iter()
-            .map(|&i| emergent[i].score)
-            .fold(0.0_f64, f64::max);
+            .copied()
+            .max_by(|&a, &b| {
+                emergent[a]
+                    .score
+                    .partial_cmp(&emergent[b].score)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .unwrap_or(chain[0]);
+        let (score, parts) = (emergent[best].score, emergent[best].parts);
         let mut source_notes: Vec<String> = Vec::new();
         for &i in &chain {
             for s in &emergent[i].source_notes {
@@ -1252,6 +1451,7 @@ fn stitch_overlapping_shingles(emergent: &mut Vec<EmergentConcept>) {
             doc_count: source_notes.len(),
             source_notes,
             is_bigram: true,
+            parts,
         });
     }
 
@@ -1268,6 +1468,37 @@ fn stitch_overlapping_shingles(emergent: &mut Vec<EmergentConcept>) {
     *emergent = rebuilt;
 }
 
+/// Merge emergent concepts with the same term, which stitching can produce
+/// when a stitched run equals an existing longer phrase: keep the one with the
+/// best score, with the source notes of both.
+fn merge_duplicate_terms(emergent: &mut Vec<EmergentConcept>) {
+    let mut by_term: HashMap<String, usize> = HashMap::new();
+    let mut merged: Vec<EmergentConcept> = Vec::with_capacity(emergent.len());
+    for concept in emergent.drain(..) {
+        match by_term.get(&concept.term) {
+            Some(&i) => {
+                let kept = &mut merged[i];
+                for s in &concept.source_notes {
+                    if !kept.source_notes.contains(s) {
+                        kept.source_notes.push(s.clone());
+                    }
+                }
+                kept.source_notes.sort();
+                kept.doc_count = kept.source_notes.len();
+                if concept.score > kept.score {
+                    kept.score = concept.score;
+                    kept.parts = concept.parts;
+                }
+            }
+            None => {
+                by_term.insert(concept.term.clone(), merged.len());
+                merged.push(concept);
+            }
+        }
+    }
+    *emergent = merged;
+}
+
 /// Normalize a set of scores in place so the largest becomes 1.0. The
 /// candidates must be pre-sorted descending (the first score is the max).
 fn normalize_scores<'a>(scores: impl Iterator<Item = &'a mut f64>) {
@@ -1278,6 +1509,12 @@ fn normalize_scores<'a>(scores: impl Iterator<Item = &'a mut f64>) {
             **s /= max;
         }
     }
+}
+
+/// Whether a lowercased token counts as a word for the statistics: two or
+/// more bytes and not a stopword.
+fn is_counted_word(word: &str, stopwords: &HashSet<String>) -> bool {
+    word.len() >= 2 && !stopwords.contains(word)
 }
 
 /// Extract bigram keys from a token stream.
@@ -1297,7 +1534,7 @@ pub fn extract_bigrams_from_tokens(
             prev_word = None;
         }
         let word = token.word.to_lowercase();
-        if word.len() < 2 || stopwords.contains(&word) {
+        if !is_counted_word(&word, stopwords) {
             prev_word = None;
             continue;
         }
@@ -1340,7 +1577,7 @@ pub fn extract_trigrams_from_tokens(
             w2 = None;
         }
         let word = token.word.to_lowercase();
-        if word.len() < 2 || stopwords.contains(&word) {
+        if !is_counted_word(&word, stopwords) {
             w1 = None;
             w2 = None;
             continue;
@@ -1365,10 +1602,19 @@ pub fn extract_trigrams_from_tokens(
     trigrams
 }
 
+/// Marks the layout of a saved snapshot. Change it whenever `CorpusStats`'s
+/// fields or what gets counted change, so older snapshots are rebuilt rather
+/// than misread (the encoding doesn't describe itself). Starts with the bytes
+/// "MYC", so it can't be mistaken for the document count that older
+/// snapshots begin with.
+const CORPUS_FORMAT: u64 = 0x4D59_4300_0000_0002;
+
 /// Saved form of the stats. Like `PersistedSearchIndex`, loaded on open and
 /// updated for files changed since `saved_at` rather than rebuilt.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct PersistedCorpusStats {
+    /// [`CORPUS_FORMAT`] when saved.
+    pub format: u64,
     pub stats: CorpusStats,
     pub saved_at: i64,
 }
@@ -1379,10 +1625,15 @@ impl PersistedCorpusStats {
     pub fn save_borrowed(stats: &CorpusStats, saved_at: i64, path: &Path) {
         #[derive(Serialize)]
         struct Ref<'a> {
+            format: u64,
             stats: &'a CorpusStats,
             saved_at: i64,
         }
-        let encoded = match bincode::serialize(&Ref { stats, saved_at }) {
+        let encoded = match bincode::serialize(&Ref {
+            format: CORPUS_FORMAT,
+            stats,
+            saved_at,
+        }) {
             Ok(data) => data,
             Err(err) => {
                 log::warn!("corpus stats: serialization failed: {err}");
@@ -1401,6 +1652,12 @@ impl PersistedCorpusStats {
     /// format. `stopwords` isn't saved, so call `reload_stopwords` afterwards.
     pub fn load_from_file(path: &Path) -> Option<Self> {
         let data = std::fs::read(path).ok()?;
+        // Check the marker before decoding the rest, which an older layout
+        // could otherwise fill with garbage.
+        let format: u64 = bincode::deserialize(data.get(..8)?).ok()?;
+        if format != CORPUS_FORMAT {
+            return None;
+        }
         bincode::deserialize(&data).ok()
     }
 }
@@ -1411,6 +1668,7 @@ mod tests {
 
     fn make_token(word: &str, line: usize) -> TextToken {
         TextToken {
+            kind: TokenKind::Prose,
             word: word.to_owned(),
             line,
             char_start: 0,
@@ -1537,6 +1795,7 @@ mod tests {
             source_notes: sources.iter().map(|s| s.to_string()).collect(),
             doc_count: sources.len(),
             is_bigram: false,
+            parts: ScoreParts::default(),
         };
         let items = vec![
             c("first", 1.0, &["a", "b"]),
@@ -1551,8 +1810,8 @@ mod tests {
             |x: &EmergentConcept| x.source_notes.as_slice(),
         );
         let terms: Vec<&str> = picked.iter().map(|c| c.term.as_str()).collect();
-        // "twin" duplicates "first"'s sources (penalty 0.5), so the diverse
-        // "other" wins the second slot despite the lower raw score.
+        // "twin" duplicates "first"'s sources (score halved to 0.45), so the
+        // diverse "other" wins the second slot despite the lower raw score.
         assert_eq!(terms, vec!["first", "other"]);
     }
 
@@ -1589,13 +1848,14 @@ mod tests {
     fn threshold_schedule_relaxes_then_uses_defaults() {
         // 15 docs: the growing band relaxes min_doc_freq to 2, so a term in
         // exactly two docs surfaces (the default floor of 3 would drop it).
+        // The term repeats within its notes, as a single word must.
         let mut stats = CorpusStats::new(None);
         let mut paths: Vec<String> = Vec::new();
         for i in 0..15 {
             let p = format!("n{i}.typ");
             let filler = format!("filler{i}");
             let words: Vec<&str> = if i < 2 {
-                vec![filler.as_str(), "mycelium"]
+                vec![filler.as_str(), "mycelium", ".", "mycelium"]
             } else {
                 vec![filler.as_str(), "other"]
             };
@@ -1732,6 +1992,7 @@ mod tests {
             source_notes: sources.iter().map(|s| s.to_string()).collect(),
             doc_count: sources.len(),
             is_bigram: true,
+            parts: ScoreParts::default(),
         }
     }
 
@@ -1771,21 +2032,25 @@ mod tests {
         let mut emergent = vec![
             // Exact 4-word page name (only the stitcher could reassemble it):
             // suppressed regardless of whether its page is in the neighborhood.
-            concept("charles van den heuvel", 0.9, &["a.typ"]),
+            concept("open access publishing policy", 0.9, &["a.typ"]),
             // Multi-word subphrase of a page that IS in the neighborhood:
             // suppressed.
             concept("collection development", 0.8, &["a.typ"]),
             // Multi-word subphrase of a page NOT in the neighborhood: kept
             // (the shared words may be coincidental).
             concept("organic rules", 0.7, &["a.typ"]),
-            // Single word inside a neighborhood page: kept (unigrams are never
-            // suppressed as subphrases).
+            // Single word inside a neighborhood page: suppressed too.
             concept("development", 0.6, &["a.typ"]),
+            // Single word inside a page NOT in the neighborhood: kept.
+            concept("organic", 0.55, &["a.typ"]),
             // Shares nothing with any page: kept.
             concept("distinct idea", 0.5, &["a.typ"]),
         ];
         let mut pages = HashMap::new();
-        pages.insert("charles van den heuvel".to_string(), "P1".to_string());
+        pages.insert(
+            "open access publishing policy".to_string(),
+            "P1".to_string(),
+        );
         pages.insert("collection development team".to_string(), "P2".to_string());
         pages.insert("organic rules of enabling".to_string(), "P4".to_string());
         // Only the "collection development team" page is in the neighborhood.
@@ -1795,7 +2060,7 @@ mod tests {
 
         let terms: Vec<&str> = emergent.iter().map(|c| c.term.as_str()).collect();
         assert!(
-            !terms.contains(&"charles van den heuvel"),
+            !terms.contains(&"open access publishing policy"),
             "exact page name"
         );
         assert!(
@@ -1807,8 +2072,12 @@ mod tests {
             "subphrase of a non-neighborhood page is kept: {terms:?}"
         );
         assert!(
-            terms.contains(&"development"),
-            "unigram is never a subphrase"
+            !terms.contains(&"development"),
+            "a word of a neighborhood page's name"
+        );
+        assert!(
+            terms.contains(&"organic"),
+            "a word of a non-neighborhood page's name is kept: {terms:?}"
         );
         assert!(terms.contains(&"distinct idea"));
     }
@@ -1849,5 +2118,127 @@ mod tests {
         stats.delete_doc(path);
         assert_eq!(stats.total_docs, 0);
         assert_eq!(stats.doc_freq.get("concept"), None);
+    }
+
+    #[test]
+    fn resaving_a_note_does_not_inflate_word_counts() {
+        let path = Path::new("a.typ");
+        let mut stats = CorpusStats::new(None);
+        let tokens = doc(&["mycelium", "threads", "mycelium"]);
+        for _ in 0..5 {
+            stats.update_doc(path, &tokens);
+        }
+        assert_eq!(stats.unigram_count.get("mycelium"), Some(&2));
+        assert_eq!(
+            stats.unigram_count.values().sum::<usize>(),
+            stats.total_unigrams
+        );
+
+        // An edit that drops one occurrence subtracts exactly that one.
+        stats.update_doc(path, &doc(&["mycelium", "threads"]));
+        assert_eq!(stats.unigram_count.get("mycelium"), Some(&1));
+        assert_eq!(
+            stats.unigram_count.values().sum::<usize>(),
+            stats.total_unigrams
+        );
+    }
+
+    #[test]
+    fn snapshot_of_an_older_layout_is_rebuilt_not_misread() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("corpus.bin");
+        let mut stats = CorpusStats::new(None);
+        stats.add_doc(Path::new("a.typ"), &doc(&["mycelium"]));
+
+        PersistedCorpusStats::save_borrowed(&stats, 7, &path);
+        let loaded = PersistedCorpusStats::load_from_file(&path).expect("current layout");
+        assert_eq!(loaded.saved_at, 7);
+        assert_eq!(loaded.stats.total_docs, 1);
+
+        // An older snapshot starts with the stats themselves, no marker.
+        std::fs::write(&path, bincode::serialize(&(&stats, 7_i64)).unwrap()).unwrap();
+        assert!(PersistedCorpusStats::load_from_file(&path).is_none());
+    }
+
+    /// Twelve notes; the first three are the neighbourhood.
+    fn neighbourhood_corpus(near: &[&str]) -> (CorpusStats, HashMap<PathBuf, f64>) {
+        let mut stats = CorpusStats::new(None);
+        let mut weights = HashMap::new();
+        for i in 0..12 {
+            let p = format!("n{i}.typ");
+            let filler = format!("filler{i}");
+            let mut words = vec![filler.as_str()];
+            if i < 3 {
+                words.extend_from_slice(near);
+                weights.insert(PathBuf::from(&p), 1.0);
+            }
+            stats.add_doc(Path::new(&p), &doc(&words));
+        }
+        (stats, weights)
+    }
+
+    #[test]
+    fn fragments_of_longer_phrases_and_numbers_are_not_concepts() {
+        // "otlet" only ever follows "athena", so it is part of a name; "2026"
+        // is a year; "mycelium" recurs on its own.
+        let (stats, weights) = neighbourhood_corpus(&[
+            "athena", "otlet", ".", "mycelium", "spreads", ".", "athena", "otlet", ".", "mycelium",
+            "2026", ".", "2026",
+        ]);
+        let config = MycelialConfig {
+            min_relative_score: 0.0,
+            ..MycelialConfig::default()
+        };
+        let analysis = stats.analyze_neighborhood(&weights, &HashMap::new(), &config);
+        let terms: Vec<&str> = analysis.emergent.iter().map(|c| c.term.as_str()).collect();
+        assert!(terms.contains(&"mycelium"), "{terms:?}");
+        assert!(terms.contains(&"athena otlet"), "{terms:?}");
+        assert!(!terms.contains(&"otlet"), "fragment of a name: {terms:?}");
+        assert!(!terms.contains(&"athena"), "fragment of a name: {terms:?}");
+        assert!(
+            !terms.iter().any(|t| t.contains("2026")),
+            "number: {terms:?}"
+        );
+    }
+
+    #[test]
+    fn single_words_used_all_over_the_notebox_are_not_suggested() {
+        // Forty notes. "change" is in 23 of them, "mycelium" only in the two
+        // neighbourhood notes; both repeat within those notes.
+        let mut stats = CorpusStats::new(None);
+        let mut weights = HashMap::new();
+        for i in 0..40 {
+            let p = format!("n{i}.typ");
+            let filler = format!("filler{i}");
+            let mut words = vec![filler.as_str()];
+            if i < 23 {
+                words.extend_from_slice(&["change", ".", "change"]);
+            }
+            if i < 2 {
+                words.extend_from_slice(&[".", "mycelium", ".", "mycelium"]);
+                weights.insert(PathBuf::from(&p), 1.0);
+            }
+            stats.add_doc(Path::new(&p), &doc(&words));
+        }
+        let config = MycelialConfig {
+            min_relative_score: 0.0,
+            ..MycelialConfig::default()
+        };
+        let analysis = stats.analyze_neighborhood(&weights, &HashMap::new(), &config);
+        let terms: Vec<&str> = analysis.emergent.iter().map(|c| c.term.as_str()).collect();
+        assert!(terms.contains(&"mycelium"), "{terms:?}");
+        assert!(!terms.contains(&"change"), "used all over: {terms:?}");
+    }
+
+    #[test]
+    fn duplicate_terms_merge() {
+        let mut emergent = vec![
+            concept("print versions existed", 0.6, &["a.typ"]),
+            concept("print versions existed", 0.9, &["b.typ"]),
+        ];
+        merge_duplicate_terms(&mut emergent);
+        assert_eq!(emergent.len(), 1);
+        assert_eq!(emergent[0].score, 0.9);
+        assert_eq!(emergent[0].source_notes, vec!["a.typ", "b.typ"]);
     }
 }

@@ -67,18 +67,36 @@ and lays it out.
 `CorpusStats` (in `mod.rs`) maintains, for the whole notebox:
 
 - **Unigram, bigram, and trigram** document-frequencies and corpus-wide counts.
-- Per-document *occurrence lists* (for exact subtraction on edit) **and** per-
-  document *unique sets* (for fast neighborhood-membership tests). Both are kept
-  for bigrams and trigrams because they answer different questions.
+- Per-document *term counts* (membership, term frequency, and exact
+  subtraction on edit), and for bigrams and trigrams both *occurrence lists*
+  (exact subtraction) and *unique sets* (fast neighbourhood-membership tests).
 - Per-document word counts and the corpus totals that PMI's denominators need.
 
+Removing a document subtracts every occurrence it added. (Before 2026-12 the
+corpus-wide word counts were only removed when a word left the last note, so
+each save inflated them; a long-used notebox had totals 31 times too high,
+which pushed every phrase's NPMI towards zero and let single words take over
+the view.)
+
 The token stream comes from `search::text_projection::project()`, which walks
-the **parsed Typst AST** and emits only prose text leaves. This is why the
-engine never sees markup keywords or the `#note(...)` metadata block, the AST
-projection excludes the metadata call and import lines by construction, not by a
-keyword denylist. **This exclusion is by design:** properties like `title` and
-`description` are *explicit* knowledge you already named; feeding them in would
-drown out the latent signal the view exists to surface.
+the **parsed Typst AST** and tags each token with a `TokenKind`: `Prose` (body
+text), `Heading`, `Name` (the string argument of `#wikilink`, `#tag` or
+`#image`) or `Code`. Search uses every token; the corpus engine uses:
+
+- **Prose and heading words for word counts** (TF-IDF, similarity), since a
+  heading says what a note is about.
+- **Prose only for phrases** (bigrams and trigrams, via `prose_tokens`), since
+  a heading is a label, often one a template puts in many notes ("Main
+  Findings").
+- **No names or code at all.** A wikilink target is a page the writer already
+  linked; counting it turned a linked person's surname into a "potential
+  page". Where tokens are left out, `tokens_of_kind` marks a phrase break so
+  the words on either side never join.
+
+The `#note(...)` metadata block and import lines are excluded by construction.
+**This is by design:** properties like `title` and `description` are
+*explicit* knowledge you already named; feeding them in would drown out the
+latent signal the view exists to surface.
 
 ### 2.2 The scores
 
@@ -100,17 +118,58 @@ drown out the latent signal the view exists to surface.
   vote is weighted by `max(cosine-to-center, 0.9^BFS-depth)` (weights built by
   the command layer). Presence in the notes *closest to this anchor* counts
   most — the reason two different anchors rank differently.
+- **Focus**: how much of a term's use is close to the anchor, the summed
+  weights of the neighbourhood notes containing it over the number of notes
+  containing it anywhere. High for a term used mostly near the anchor, low
+  for one used all over the notebox ("change") or only in loosely related
+  notes.
+- **Specificity**: how rare the term's words are, their average IDF over the
+  largest possible. NPMI says whether words belong together, not whether they
+  are ordinary; specificity separates "unwanted persuasion attempts" from
+  stock phrases built of everyday words ("recurring zoom meeting", "wide
+  variety").
 - **Composite concept score**, computed in two passes: gather raw components,
   then blend after normalizing the TF-IDF component by the run's maximum (its
-  raw scale is idf/word-count units; NPMI and proximity already live in
-  `[0, 1]`). Unigrams blend `tfidf_weight·tfidf_n + proximity_weight·wprox`;
-  n-grams blend `pmi_weight·npmi + proximity_weight·wprox` with a **bigram
-  boost (≈1.6×)** and **trigram boost (≈2.0×)** so real multi-word phrases
-  outrank bare words (but no longer infinitely — a distinctive unigram
-  everywhere in a tight neighborhood can beat a weak collocation).
-- **MMR selection**: the final `top_k` slots are filled greedily by
-  `score − diversity_lambda · max-Jaccard-overlap(source notes, already
-  selected)`, so one dense pair of notes can't supply every suggestion.
+  raw scale is idf/word-count units; the others already live in `[0, 1]`).
+  The distinctiveness part is `tfidf_weight·tfidf_n` for a word and
+  `pmi_weight·npmi` (or trigram cohesion) for a phrase; every emergent concept
+  adds `proximity_weight·wprox + focus_weight·focus +
+  specificity_weight·specificity`, and phrases get a **bigram boost (1.6×)** or
+  **trigram boost (2.0×)**. Latent links leave out focus and specificity. The
+  TF-IDF scale includes single words the rules below turn away, so one-word
+  latent names are measured the same way however many words are suggested.
+- **MMR selection**: the final `top_k` slots are filled greedily by `score ·
+  (1 − diversity_lambda · max-Jaccard-overlap(source notes, already
+  selected))`, so one dense pair of notes (often a passage copied into two
+  notes) can't supply every suggestion. The penalty is a share of the score,
+  so it works the same whatever the scores' scale.
+- **Floor**: concepts scoring under `min_relative_score` of the best are
+  dropped (fewer suggestions rather than weak ones). There is no cap on
+  single words: they qualify through the candidate rules below, so a
+  neighbourhood about several one-word ideas can show them all.
+- **Stable results**: scores are compared through `score_key` (rounded to
+  nine decimal places), and candidates are sorted by term before stitching.
+  Sums taken in hash-map order differ in their last bits between runs, and a
+  notebox with near-duplicate notes has many exact ties, so without this the
+  same note could show a different list each time.
+
+### 2.2a Candidate rules
+
+Before scoring, a term must:
+
+- recur (the frequency floors below) in the notebox and in at least
+  `min_neighborhood_presence` neighbourhood notes;
+- have no page, and not sit inside the name of a page in the neighbourhood
+  (that page covers it);
+- contain no number (dates, years, meeting IDs);
+- not be a **fragment of a longer phrase**: if one phrase a word longer
+  accounts for at least `nested_phrase_ratio` of its occurrences, the longer
+  phrase is the candidate instead (a first name inside a full name,
+  "immunization" inside "medical immunization"). This is the nested-term
+  idea from C-value term extraction;
+- for a single word, be used at least twice in some neighbourhood note and
+  have focus of at least `min_single_word_focus`. A lone word mentioned once
+  here and once there is rarely a topic.
 
 ### 2.2b The threshold schedule
 
@@ -146,7 +205,8 @@ Two refinements keep multi-word output meaningful:
   one genuine run are fused by `stitch_overlapping_shingles()` into the single
   longest phrase, keeping the best score and the union of source notes. The
   command layer re-verifies the stitched phrase appears verbatim in a source
-  note before trusting it.
+  note before trusting it. A stitched phrase that equals an existing longer
+  candidate is merged with it (`merge_duplicate_terms`).
 
 ### 2.4 Stopwords and dictionary: three layers
 
@@ -178,7 +238,10 @@ actually present, a guard that prevents bulk re-imports (which call
 State is serialized with `bincode` to the OS cache directory keyed by a hash of
 the notebox root (alongside the search index, **not** inside the notebox).
 Stopwords are `#[serde(skip)]` and reloaded from the notebox files after
-deserialization.
+deserialization. The file starts with `CORPUS_FORMAT`; a snapshot with another
+marker (an older layout, or older counting rules) is rebuilt rather than
+read, since bincode doesn't describe its own layout. **Change the marker
+whenever `CorpusStats`'s fields or what gets counted change.**
 
 ### 2.6 Config (`config.rs`)
 
@@ -193,8 +256,12 @@ deserialization.
 | `semantic_neighbors` | 12 | how many cosine-similar notes join the neighborhood |
 | `top_k` | 12 | max suggestions returned |
 | `pmi/tfidf/proximity_weight` | 0.4 / 0.3 / 0.3 | composite-score blend |
+| `focus_weight` / `specificity_weight` | 0.3 / 0.3 | emergent concepts only |
 | `bigram_boost` / `trigram_boost` | 1.6 / 2.0 | phrase-over-word multipliers |
-| `diversity_lambda` | 0.5 | MMR overlap penalty (0 = pure score order) |
+| `diversity_lambda` | 0.7 | MMR overlap penalty, a share of the score (0 = pure score order) |
+| `nested_phrase_ratio` | 0.7 | share of a term's occurrences inside one longer phrase that makes it a fragment |
+| `min_single_word_focus` | 0.1 | lowest focus a single word may have |
+| `min_relative_score` | 0.5 | drop concepts under this share of the best |
 | `kindred_min_similarity` / `kindred_max` | 0.15 / 3 | kindred-note floor and graph cap |
 | `hub_min_backlinks` / `hub_max_words` | 3 / 200 | under-developed-hub thresholds |
 | `question_min_words` / `_max_per_note` / `_max_total` | 4 / 3 / 12 | open-question gates |
@@ -245,9 +312,12 @@ view carries an "early growth" notice. Intentional honesty, not a stub.
     per note and in total.
 
 `resolve_mention()` reads a note, projects it through the *same*
-`text_projection`, finds the term as consecutive tokens on a line, and returns a
-~160-char snippet plus the byte range, so a click can open the note and
-highlight the exact spot.
+`text_projection`, finds the term among the prose tokens (where it was
+counted) as consecutive tokens on a line, and returns a ~160-char snippet plus
+the byte range, so a click can open the note and highlight the exact spot. The
+snippet is the line as readable text (`readable_line`: markup between words
+left out, link names kept so a sentence still reads) and starts a little
+before the match when the line is too long to show whole.
 
 ### Node roles and edge types
 
@@ -344,6 +414,19 @@ same input lays out the same way. Several constraints earn their keep:
 
 ## 5. Tuning notes for a few-thousand-note notebox
 
+Judge a change by running the same anchors before and after it with the
+`mycelial_bench` example, which prints each potential page with the parts of
+its score (`ScoreParts`), the latent links and the kindred notes:
+
+```sh
+cargo run --release --example mycelial_bench -- [--depth N] /path/to/notebox NOTE...
+```
+
+`NOTE` is a path inside the notebox or part of a file name. It works on a
+temporary copy, so the notebox and the app's caches are untouched. Its output
+quotes the notes: keep it on your own machine, and use invented examples in
+anything committed.
+
 - Corpus stats build during index build; it's tokenization + hashmap inserts,
   expected sub-second even at thousands of notes. Watch build time if you change
   the extraction cost.
@@ -363,6 +446,7 @@ same input lays out the same way. Several constraints earn their keep:
 | Stopwords/dictionary | `src-tauri/src/corpus_stats/stopwords.rs` |
 | The command | `src-tauri/src/commands/mycelial.rs` |
 | Tokenizer + question extraction | `src-tauri/src/search/text_projection.rs` |
+| Tuning bench | `src-tauri/examples/mycelial_bench.rs` |
 | View | `src/components/MycelialView.tsx` |
 | Growth panel | `src/components/MycelialGrowthPanel.tsx` |
 | Layout | `src/lib/mycelial-layout.ts` |
