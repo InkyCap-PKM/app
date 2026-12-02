@@ -8,6 +8,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import {
   t,
   tPlural,
+  matchLocale,
   setLocale,
   localeCode,
   localeVersion,
@@ -113,5 +114,28 @@ describe("formatNumber", () => {
   it("groups digits per the active locale", () => {
     setLocale("en");
     expect(formatNumber(1234567.5)).toBe("1,234,567.5");
+  });
+});
+
+describe("matchLocale", () => {
+  it("takes an exact match, ignoring case and underscores", () => {
+    expect(matchLocale(["fr-CA"])).toBe("fr-CA");
+    expect(matchLocale(["fr_ca"])).toBe("fr-CA");
+  });
+
+  it("takes another variety of the same language", () => {
+    expect(matchLocale(["fr-FR"])).toBe("fr-CA");
+    expect(matchLocale(["fr"])).toBe("fr-CA");
+    expect(matchLocale(["en-GB"])).toBe("en");
+  });
+
+  it("goes through the preferences in order", () => {
+    expect(matchLocale(["de-DE", "fr-BE", "en-US"])).toBe("fr-CA");
+    expect(matchLocale(["en-CA", "fr-CA"])).toBe("en");
+  });
+
+  it("falls back to English when nothing matches", () => {
+    expect(matchLocale(["de-DE", "ja"])).toBe("en");
+    expect(matchLocale([])).toBe("en");
   });
 });

@@ -318,6 +318,15 @@
   gap: var(--space-3);
 }
 
+/* Language menu in the first-start dialog's header, with a globe so it reads
+   as a language choice in any language. */
+.notebox-required__language {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+}
+
 .notebox-required__list {
   display: flex;
   flex-direction: column;

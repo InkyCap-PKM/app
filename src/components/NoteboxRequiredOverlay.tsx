@@ -5,7 +5,7 @@
 
 import { errorText } from "../lib/errors";
 import { Component, Show, For, createSignal, createResource } from "solid-js";
-import { FolderOpen, FolderPlus, BookOpenText } from "lucide-solid";
+import { FolderOpen, FolderPlus, BookOpenText, Globe } from "lucide-solid";
 import {
   noteboxInfo,
   noteboxRegistry,
@@ -18,7 +18,9 @@ import { createAndOpenSampleNotebox } from "../stores/sample-notebox";
 import * as ipc from "../lib/ipc";
 import { pathEquals } from "../lib/paths";
 import { showToast } from "../stores/toasts";
-import { useI18n } from "../lib/i18n";
+import { AVAILABLE_LOCALES, localeCode, useI18n } from "../lib/i18n";
+import { setUiLocale } from "../stores/locale";
+import { Dropdown } from "./Dropdown";
 
 const NoteboxRequiredOverlay: Component = () => {
   const t = useI18n();
@@ -84,6 +86,22 @@ const NoteboxRequiredOverlay: Component = () => {
         >
           <div class="app-modal__header">
             <h3 id="notebox-required-title">{t("noteboxRequired.title")}</h3>
+            {/* First start only (no noteboxes yet): choose the language before
+                anything else. It starts on the system's language; each is
+                listed in its own language so it can be found without reading
+                the current one. */}
+            <Show when={noteboxRegistry().length === 0}>
+              <div class="notebox-required__language">
+                <Globe size={15} aria-hidden="true" />
+                <Dropdown<string>
+                  class="dropdown--sm"
+                  value={localeCode()}
+                  options={AVAILABLE_LOCALES.map((l) => ({ value: l.code, label: l.nativeName }))}
+                  onChange={setUiLocale}
+                  ariaLabel={t("settings.language.ui.label")}
+                />
+              </div>
+            </Show>
           </div>
           <div class="app-modal__body">
             <p class="app-modal__text">

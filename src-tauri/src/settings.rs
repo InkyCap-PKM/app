@@ -125,7 +125,9 @@ pub struct AppearanceSettings {
     pub date_format: String,
     /// BCP-47 code for the interface language (e.g. "en", "fr"). "en" is the
     /// default and the fallback for codes without a translation. Doesn't affect
-    /// note content.
+    /// note content. Empty on a fresh install until the frontend picks one from
+    /// the system language at startup (`initLocale` in `stores/locale.ts`);
+    /// everything that reads it treats empty as English.
     pub ui_locale: String,
     /// When true, a note created under a non-English UI language gets `#set
     /// text(lang: …, region: …)` after its import (e.g. "fr-CA" → lang "fr",
@@ -553,6 +555,8 @@ fn settings_path() -> PathBuf {
 pub fn load_settings() -> UserSettings {
     let path = settings_path();
     let raw = std::fs::read_to_string(&path).ok();
+    // No settings file yet: a fresh install, where nothing has been chosen.
+    let fresh_install = raw.is_none();
 
     // Note whether `accent_source` is in the file, to tell older files from an
     // explicit "default".
@@ -605,6 +609,12 @@ pub fn load_settings() -> UserSettings {
     // the font stays the same.
     if settings.fonts.editor.mode == FontChoice::FOLLOW {
         settings.fonts.editor = settings.fonts.interface.clone();
+    }
+
+    // Leave the language unchosen on a fresh install, so the frontend can
+    // start in the system's language rather than always in English.
+    if fresh_install {
+        settings.appearance.ui_locale = String::new();
     }
 
     settings

@@ -48,6 +48,8 @@ Sous Windows, vous avez le choix entre un programme d'installation `-setup.exe`,
 
 Après l'installation, lancez InkyCap comme vous lancez n'importe quelle autre application (depuis votre menu d'applications, le Launchpad ou le menu Démarrer). La première chose que vous voudrez faire est de le pointer vers un dossier pour vos notes (votre « boîte de notes »).
 
+InkyCap démarre dans la langue de votre ordinateur s'il en a une traduction, et en anglais sinon. Le menu au globe, en haut à droite de cette première fenêtre, vous permet de choisir une autre langue avant de commencer ; vous pourrez la changer plus tard sous *Langue* dans #wikilink("2 - Paramètres"). La langue choisie détermine aussi celle des dates et de la typographie de vos nouvelles notes.
+
 Pour une visite guidée de cette première séance (créer une boîte de notes, écrire votre première note et vous repérer), allez directement à #wikilink("4 - Démarrage rapide"). Si vous préférez d'abord comprendre plus en profondeur la notion de boîte de notes, voyez #wikilink("3 - Configurer votre boîte de notes").
 
 == Comment fonctionnent les mises à jour

@@ -49,6 +49,8 @@ On Windows you can choose between a `-setup.exe` installer, which walks you thro
 
 After installing, launch InkyCap the way you launch any other app (from your applications menu, Launchpad, or Start menu). The first thing you'll want to do is point it at a folder for your notes (your "notebox").
 
+InkyCap starts in your computer's language if it has a translation for it, and in English otherwise. The globe menu at the top right of that first window lets you choose another language before you begin; you can change it later under *Language* in #wikilink("2 - Settings"). The language you choose also sets the language of the dates and typesetting in your new notes.
+
 For a guided walk-through of that first session (creating a notebox, writing your first note, and finding your way around), head straight to #wikilink("4 - Quick Start"). If you'd like to understand the notebox concept in more depth first, see #wikilink("3 - Setting Up Your Notebox").
 
 == How updates work

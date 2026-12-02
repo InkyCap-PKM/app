@@ -72,6 +72,27 @@ export const AVAILABLE_LOCALES: LocaleMeta[] = Object.keys(dicts)
   .filter((code) => code in LOCALE_META)
   .map((code) => ({ code, ...LOCALE_META[code] }));
 
+/**
+ * The available locale that best suits `preferred`, a list of BCP-47 tags in
+ * order of preference such as `navigator.languages`. For each tag in turn, an
+ * exact match wins, then any available locale of the same language (so
+ * "fr-FR" gets "fr-CA"). Falls back to the default locale.
+ */
+export function matchLocale(
+  preferred: readonly string[],
+  available: readonly LocaleMeta[] = AVAILABLE_LOCALES,
+): string {
+  const language = (tag: string) => tag.split(/[-_]/)[0].toLowerCase();
+  for (const raw of preferred) {
+    const tag = raw.replace("_", "-").toLowerCase();
+    const exact = available.find((l) => l.code.toLowerCase() === tag);
+    if (exact) return exact.code;
+    const sameLanguage = available.find((l) => language(l.code) === language(tag));
+    if (sameLanguage) return sameLanguage.code;
+  }
+  return DEFAULT_LOCALE;
+}
+
 // ── Placeholder resolution (shared by both faces) ────────────────────
 // `{name}` substitution; a missing parameter leaves `{name}`. Both faces use
 // it.
