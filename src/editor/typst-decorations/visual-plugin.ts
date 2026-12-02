@@ -81,6 +81,15 @@ export interface InlineFormatting {
   highlight: WidgetHighlight;
 }
 
+/** The functions whose body carries a style into widgets inside it, and the
+ *  `InlineFormatting` field each one sets. */
+const FORMATTING_FUNCS = new Map<string, keyof InlineFormatting>([
+  ["strike", "strike"],
+  ["highlight", "highlight"],
+  ["strong", "bold"],
+  ["emph", "italic"],
+]);
+
 const escapedChar = Decoration.mark({ class: "cm-typst-escaped" });
 const bold = Decoration.mark({ class: "cm-typst-bold" });
 const italic = Decoration.mark({ class: "cm-typst-italic" });
@@ -746,6 +755,11 @@ export function buildDecorations(
   const escapeRanges = new Set<string>();
   const escapeDecos: { from: number; backslashEnd: number; charEnd: number }[] = [];
   const activeFormatting: InlineFormatting = { bold: false, italic: false, strike: false, highlight: null };
+  // The style each formatting call switched on, ended when the walk leaves
+  // that same call, not any call inside it such as `rgb(…)` in
+  // `#highlight(fill: rgb(…))[…]`.
+  const formattingCalls = new Map<string, keyof InlineFormatting>();
+  const callKey = (node: { from: number; to: number }) => `${node.from}:${node.to}`;
   let consumedUntil = -1;
 
   // Document labels, computed on the first `@reference`. They cover the whole
@@ -1114,15 +1128,16 @@ export function buildDecorations(
               if (funcTo > node.to) consumedUntil = funcTo;
               return false;
             }
-            if (fn === "strike") activeFormatting.strike = true;
-            else if (fn === "highlight") {
+            const key = fn === null ? undefined : FORMATTING_FUNCS.get(fn);
+            if (key === "highlight") {
               // Carry the highlight's fill/stroke/radius: a wikilink or link
               // inside renders as a replace widget outside the mark and paints
               // itself.
               activeFormatting.highlight = widgetHighlightFor(state.doc.sliceString(funcFrom, funcTo));
+            } else if (key) {
+              activeFormatting[key] = true;
             }
-            else if (fn === "strong") activeFormatting.bold = true;
-            else if (fn === "emph") activeFormatting.italic = true;
+            if (key) formattingCalls.set(callKey(node), key);
             break;
           }
         }
@@ -1131,8 +1146,10 @@ export function buildDecorations(
       if (node.name === "Strong") activeFormatting.bold = false;
       if (node.name === "Emph") activeFormatting.italic = false;
       if (node.name === "FuncCall") {
-        activeFormatting.strike = false;
-        activeFormatting.highlight = null;
+        const key = formattingCalls.get(callKey(node));
+        if (key === "highlight") activeFormatting.highlight = null;
+        else if (key) activeFormatting[key] = false;
+        formattingCalls.delete(callKey(node));
       }
     },
   });
@@ -1923,7 +1940,10 @@ export function handleFuncCall(
     }
     // eslint-disable-next-line no-fallthrough
     default: {
-      if (!hashOffset) return false;
+      // A call without `#` (code mode, e.g. `table.header(...)` inside a
+      // table) keeps its source as written, but its content blocks are markup
+      // and are decorated like any other.
+      if (!hashOffset) return true;
       const content = extractContentBracket(text, from);
       if (content) {
         decos.push((showPill

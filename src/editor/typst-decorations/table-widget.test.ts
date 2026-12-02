@@ -136,6 +136,15 @@ describe("TableWidget", () => {
     view.destroy();
   });
 
+  it("paints header cells like body cells, inside `table.header(...)`", () => {
+    const view = mount("#table(\n  columns: (auto, auto),\n  table.header([*Name* here], [*Age*]),\n  [x], [y],\n)", true);
+    const first = cellDiv(view, 0, 0);
+    expect(first.textContent).toBe("Name here");
+    expect(first.querySelector(".cm-typst-bold")?.textContent).toBe("Name");
+    expect(cellDiv(view, 0, 1).textContent).toBe("Age");
+    view.destroy();
+  });
+
   it("edits a cell in place: typing reaches the note, note edits reach the cell", async () => {
     const view = mount("hello\n\n" + TABLE + "\n", true);
     cellDiv(view, 1, 0).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
