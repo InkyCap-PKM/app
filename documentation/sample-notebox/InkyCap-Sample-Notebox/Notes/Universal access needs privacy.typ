@@ -20,4 +20,4 @@ The French version of the code is stricter than the English: data may not be use
 == Links
 
 - #wikilink("The screen on the work table"): the telephone line runs both ways.
-- #wikilink("What would a universal index forget?"): perhaps the answer should include "who asked".
+- #wikilink("What would a universal index forget", display: "What would a universal index forget?"): perhaps the answer should include "who asked".

@@ -91,7 +91,7 @@ In § 251.32 he sorts a researcher's notes into four kinds. They map onto the fo
 
 He wrote this as an old man whose great project (the Mundaneum in Brussels) had lost its government support. The book is part manual and part manifesto, and it can switch from advice on card sizes to the future of humanity within a page. I find that charming rather than a flaw.
 
-#highlight[Question to keep open: is a card file a machine for _thinking_ or a machine for _remembering_?] Wells mostly talks about memory. Otlet says thinking. My own notebox is trying to be both. Started a question note: #wikilink("What would a universal index forget?").
+#highlight[Question to keep open: is a card file a machine for _thinking_ or a machine for _remembering_?] Wells mostly talks about memory. Otlet says thinking. My own notebox is trying to be both. Started a question note: #wikilink("What would a universal index forget", display: "What would a universal index forget?").
 
 #task(done: true)[Find the section on note-taking]
 #task(done: true)[Find where Otlet mentions Wells]

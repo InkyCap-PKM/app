@@ -31,7 +31,7 @@
 
 + #wikilink("Universal access needs privacy"): the request runs both ways.
 + #wikilink("Neutrality is a practice, not a position"): choices made in the open.
-+ #wikilink("What would a universal index forget?"): open.
++ #wikilink("What would a universal index forget", display: "What would a universal index forget?"): open.
 
 == Sources
 

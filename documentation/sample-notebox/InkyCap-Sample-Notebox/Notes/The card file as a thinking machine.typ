@@ -22,5 +22,5 @@ This notebox is my test. The Mycelial View and the backlinks panel are the shuff
 
 == Links
 
-- #wikilink("What would a universal index forget?"): if the card file thinks, then what it leaves out shapes the thinking.
+- #wikilink("What would a universal index forget", display: "What would a universal index forget?"): if the card file thinks, then what it leaves out shapes the thinking.
 - #wikilink("The screen on the work table"): in Otlet's grandest version, the machine leaves the desk and goes into a building far away.
