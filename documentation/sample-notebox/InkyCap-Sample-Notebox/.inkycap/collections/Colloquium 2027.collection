@@ -1,0 +1,19 @@
+icon: null
+description: The colloquium proposal, its call for proposals, and the sources it rests on.
+bibliography_style: chicago-author-date
+filters:
+  or:
+  - collection.contains("Colloquium 2027")
+  - file.backlinks.contains("Proposal - The Screen on the Work Table")
+views:
+- type: table
+  name: Notes
+  order:
+  - title
+  - file.folder
+  - date
+  sort:
+  - property: date
+    direction: ASC
+- type: agenda
+  name: Deadlines

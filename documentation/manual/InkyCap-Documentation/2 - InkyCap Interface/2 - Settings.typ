@@ -34,13 +34,14 @@ Many tabs have a red *"Reset to Defaults"* button in the footer. It resets _ever
 
 This section lists every notebox InkyCap knows about on your computer and lets you add more. Each row shows the notebox's name (rename it with the pencil), its location, and buttons to *Open*, *Show* (reveal in your file manager), *Move*, or *Remove* it. *Remove* asks first, and only takes the notebox off InkyCap's list: its folder and notes stay on your computer, and you can add it back at any time.
 
-#callout("important")[ Adding a notebox with *New notebox* and *Add* lists it without opening it; use the row's *Open* button when you're ready. *Clone from remote* and *Import package*, on the other hand, open the new notebox as soon as they finish (their buttons read *Clone & open* and *Import & open*). ]
+#callout("important")[ Adding a notebox with *New notebox* and *Add* lists it without opening it; use the row's *Open* button when you're ready. *Clone from remote*, *Import package* and *Sample notebox*, on the other hand, open the new notebox as soon as they finish (the first two buttons read *Clone & open* and *Import & open*). ]
 
 You can also:
 
 - *New notebox*. Pick a location and an optional display name, then *Add*.
 - *Clone from remote*. Join a shared, collaborative notebox by cloning its git repository (address, branch, and optional username/password). See #wikilink("1 - Collaboration").
 - *Import package*. Join a notebox that was shared as a package file.
+- *Sample notebox*. Make your own copy of a notebox of example notes, to explore and practise on. See #wikilink("3 - Setting Up Your Notebox", label: "sample-notebox", display: "Trying the sample notebox").
 
 Each row also has a *Collaboration* toggle so that you can create a shared notebox. Turning it on reveals a *Configure* button and an experimental-feature notice.
 

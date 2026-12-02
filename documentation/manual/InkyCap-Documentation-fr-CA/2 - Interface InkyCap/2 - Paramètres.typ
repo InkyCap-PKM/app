@@ -35,13 +35,14 @@ Plusieurs onglets ont un bouton rouge *« Réinitialiser aux valeurs par défaut
 
 Cette section énumère chaque boîte de notes qu'InkyCap connaît sur votre ordinateur et vous permet d'en ajouter d'autres. Chaque rangée affiche le nom de la boîte de notes (renommez-la avec le crayon), son emplacement, et des boutons pour l'*Ouvrir*, l'*Afficher* (la révéler dans votre gestionnaire de fichiers), la *Déplacer* ou la *Retirer*. *Retirer* demande d'abord confirmation et retire seulement la boîte de notes de la liste d'InkyCap : son dossier et ses notes restent sur votre ordinateur, et vous pouvez l'ajouter de nouveau en tout temps.
 
-#callout("important")[ Ajouter une boîte de notes avec *Nouvelle boîte de notes* et *Ajouter* l'inscrit dans la liste sans l'ouvrir ; utilisez le bouton *Ouvrir* de la rangée quand vous êtes prêt. *Cloner depuis un dépôt distant* et *Importer un package*, en revanche, ouvrent la nouvelle boîte de notes dès qu'ils ont terminé (leurs boutons se lisent *Cloner et ouvrir* et *Importer et ouvrir*). ]
+#callout("important")[ Ajouter une boîte de notes avec *Nouvelle boîte de notes* et *Ajouter* l'inscrit dans la liste sans l'ouvrir ; utilisez le bouton *Ouvrir* de la rangée quand vous êtes prêt. *Cloner depuis un dépôt distant*, *Importer un package* et *Boîte de notes d'exemple*, en revanche, ouvrent la nouvelle boîte de notes dès qu'ils ont terminé (les boutons des deux premiers se lisent *Cloner et ouvrir* et *Importer et ouvrir*). ]
 
 Vous pouvez aussi :
 
 - *Nouvelle boîte de notes*. Choisissez un emplacement et un nom d'affichage facultatif, puis *Ajouter*.
 - *Cloner depuis un dépôt distant*. Joignez-vous à une boîte de notes partagée et collaborative en clonant son dépôt git (adresse, branche, et nom d'utilisateur/mot de passe facultatifs). Voyez #wikilink("1 - Collaboration").
 - *Importer un package*. Joignez-vous à une boîte de notes qui a été partagée sous forme de fichier package.
+- *Boîte de notes d'exemple*. Créez votre propre copie d'une boîte de notes remplie d'exemples, pour explorer et vous exercer. Voyez #wikilink("3 - Configurer votre boîte de notes", label: "sample-notebox", display: "Essayer la boîte de notes d'exemple").
 
 Chaque rangée comporte aussi un bouton *Collaboration* pour que vous puissiez créer une boîte de notes partagée. L'activer fait apparaître un bouton *Configurer* et un avis de fonctionnalité expérimentale.
 

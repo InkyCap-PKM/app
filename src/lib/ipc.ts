@@ -179,6 +179,22 @@ export async function seedNoteboxFromSource(
   });
 }
 
+/** Where `createSampleNotebox` put the new copy of the sample notebox. */
+export interface CreatedSampleNotebox {
+  notebox_path: string;
+  /** The note to open first. */
+  start_note_path: string;
+}
+
+/** Write a copy of the bundled sample notebox into a new folder `name` inside
+ *  `parent` (numbered if the name is taken). Doesn't open it. */
+export async function createSampleNotebox(
+  parent: string,
+  name: string,
+): Promise<CreatedSampleNotebox> {
+  return invoke<CreatedSampleNotebox>("create_sample_notebox", { parent, name });
+}
+
 export async function listCollections(): Promise<CollectionInfo[]> {
   return invoke<CollectionInfo[]>("list_collections");
 }

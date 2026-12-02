@@ -31,6 +31,7 @@ pub mod notebox_health;
 pub mod notebox_package;
 pub mod notebox_settings;
 pub mod property_types;
+pub mod sample_notebox;
 pub mod scaffolds;
 pub mod scanner;
 pub mod search;
@@ -286,6 +287,7 @@ pub fn run() {
             commands::notebox::move_notebox,
             commands::notebox::notebox_is_existing,
             commands::notebox::seed_notebox_from_source,
+            commands::notebox::create_sample_notebox,
             commands::notebox::rebuild_notebox_indexes,
             commands::collections::list_collections,
             commands::collections::get_collection_data,

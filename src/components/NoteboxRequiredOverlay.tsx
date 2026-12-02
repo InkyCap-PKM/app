@@ -5,7 +5,7 @@
 
 import { errorText } from "../lib/errors";
 import { Component, Show, For, createSignal, createResource } from "solid-js";
-import { FolderOpen, FolderPlus } from "lucide-solid";
+import { FolderOpen, FolderPlus, BookOpenText } from "lucide-solid";
 import {
   noteboxInfo,
   noteboxRegistry,
@@ -14,6 +14,7 @@ import {
   openNotebox,
   pickAndOpenNotebox,
 } from "../stores/notebox";
+import { createAndOpenSampleNotebox } from "../stores/sample-notebox";
 import * as ipc from "../lib/ipc";
 import { pathEquals } from "../lib/paths";
 import { showToast } from "../stores/toasts";
@@ -40,6 +41,18 @@ const NoteboxRequiredOverlay: Component = () => {
       await openNotebox(path);
     } catch (err) {
       showToast("error", t("noteboxRequired.openFailed", { error: errorText(err) }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openSample() {
+    if (blocked()) return;
+    setBusy(true);
+    try {
+      await createAndOpenSampleNotebox();
+    } catch (err) {
+      showToast("error", t("sampleNotebox.failed", { error: errorText(err) }));
     } finally {
       setBusy(false);
     }
@@ -116,6 +129,15 @@ const NoteboxRequiredOverlay: Component = () => {
             </Show>
           </div>
           <div class="app-modal__footer">
+            <button
+              class="btn btn--secondary notebox-required__open-btn"
+              onClick={openSample}
+              disabled={blocked()}
+              title={t("sampleNotebox.tooltip")}
+            >
+              <BookOpenText size={15} />
+              {t("sampleNotebox.tryIt")}
+            </button>
             <button
               class="btn btn--primary notebox-required__open-btn"
               onClick={openOrCreate}

@@ -21,6 +21,8 @@ A *_notebox_* is the folder where all your notes live, and InkyCap always works 
 
 After starting InkyCap the first thing you'll see is a screen titled *"Open a notebox to continue."* InkyCap requires an active #highlight[notebox] to do anything.
 
+#callout("tip")[New to InkyCap? Click *Try the sample notebox* instead to get a copy of a small notebox full of example notes, with a *Start Here* note that walks you through its features. See #wikilink("3 - Setting Up Your Notebox", label: "sample-notebox", display: "Trying the sample notebox").]
+
 To start a brand-new notebox:
 
 + Click *"Open or create a notebox…"*.

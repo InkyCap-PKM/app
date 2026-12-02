@@ -52,6 +52,7 @@ import {
 } from "../stores/git";
 import { exportPackageInteractive, importPackageInteractive } from "./package-handoff";
 import { newLiteratureNoteFromPicker } from "./literature-notes";
+import { createAndOpenSampleNotebox } from "../stores/sample-notebox";
 
 // Editor commands (source mode, zoom) change Solid.js signals, which the editor
 // picks up through createEffect.
@@ -320,6 +321,19 @@ export function registerBuiltinCommands(callbacks: BuiltinCommandCallbacks): voi
     category: "View",
     keybinding: "F1",
     execute: callbacks.openHelp,
+  });
+
+  registerCommand({
+    id: "file:create-sample-notebox",
+    title: t("command.file.create-sample-notebox"),
+    category: "File",
+    execute: async () => {
+      try {
+        await createAndOpenSampleNotebox();
+      } catch (err) {
+        showToast("error", t("sampleNotebox.failed", { error: errorText(err) }));
+      }
+    },
   });
 
   registerCommand({

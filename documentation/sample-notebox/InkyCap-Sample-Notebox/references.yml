@@ -1,0 +1,131 @@
+aaron2016:
+  type: book
+  title: Code Music with Sonic Pi
+  author: Aaron, Sam
+  date: 2016
+  publisher:
+    name: Raspberry Pi (Trading) Ltd.
+    location: Cambridge
+  language: en
+
+fast2020:
+  type: web
+  title: Introduction to the Zettelkasten Method
+  author: Fast, Sascha
+  date: 2020-10-27
+  url: https://zettelkasten.de/introduction/
+  parent:
+    type: web
+    title: Zettelkasten.de
+  language: en
+
+hayashi2017:
+  type: article
+  title: The Units of Time in Ancient and Medieval India
+  author: Hayashi, Takao
+  date: 2017-07-03
+  page-range: 1-116
+  serial-number:
+    doi: 10.18732/H2HT0H
+  url: https://journals.library.ualberta.ca/hssa/index.php/hssa/article/view/14
+  language: en
+  parent:
+    type: periodical
+    title: History of Science in South Asia
+    volume: 5
+    issue: 1
+    serial-number:
+      issn: 2369-775X
+
+ifla2012:
+  type: report
+  title: IFLA Code of Ethics for Librarians and other Information Workers (Long Version)
+  author: International Federation of Library Associations and Institutions
+  date: 2012-08
+  publisher: IFLA
+  url: https://repository.ifla.org/handle/123456789/1850
+  language: en
+
+ifla2012fr:
+  type: report
+  title: Code d'éthique de l'IFLA pour les bibliothécaires et les autres professionnel(le)s de l'information
+  author: International Federation of Library Associations and Institutions
+  date: 2012-08
+  publisher: IFLA
+  url: https://repository.ifla.org/handle/123456789/1850
+  language: fr
+
+mallarme1897:
+  type: article
+  title: Un coup de dés jamais n'abolira le hasard
+  author: Mallarmé, Stéphane
+  date: 1897-05
+  url: https://fr.wikisource.org/wiki/Un_coup_de_d%C3%A9s_jamais_n%E2%80%99abolira_le_hasard
+  language: fr
+  parent:
+    type: periodical
+    title: Cosmopolis
+    volume: 6
+    issue: 17
+    publisher:
+      name: Armand Colin
+      location: Paris
+
+otlet1934:
+  type: book
+  title: "Traité de documentation : le livre sur le livre, théorie et pratique"
+  author: Otlet, Paul
+  date: 1934
+  publisher:
+    name: Editiones Mundaneum
+    location: Bruxelles
+  url: http://archive.org/details/OtletTraitDocumentationUgent
+  language: fr
+
+sandburg1920:
+  type: book
+  title: Smoke and Steel
+  author: Sandburg, Carl
+  date: 1920
+  publisher:
+    name: Harcourt, Brace and Company
+    location: New York
+  url: http://archive.org/details/smokesteel00sandiala
+  language: en
+
+shannon1948:
+  type: article
+  title: A Mathematical Theory of Communication
+  author: Shannon, C. E.
+  date: 1948-10
+  page-range: 623-656
+  serial-number:
+    doi: 10.1002/j.1538-7305.1948.tb00917.x
+  language: en
+  parent:
+    type: periodical
+    title: The Bell System Technical Journal
+    volume: 27
+    issue: 4
+
+spinoza1677:
+  type: book
+  title: The Ethics
+  author: Spinoza, Benedict de
+  date: 1677
+  affiliated:
+    - role: translator
+      names: Elwes, R. H. M.
+  url: https://www.gutenberg.org/ebooks/3800
+  note: Translated from the Latin by R. H. M. Elwes. Project Gutenberg EBook 3800.
+  language: en
+
+wells1938:
+  type: book
+  title: World Brain
+  author: Wells, H. G.
+  date: 1938
+  publisher:
+    name: Doubleday, Doran & Co.
+    location: Garden City, New York
+  language: en

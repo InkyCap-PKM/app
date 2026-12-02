@@ -1,0 +1,47 @@
+[
+  {
+    "id": "new-note",
+    "name": "New Note",
+    "icon_emoji": "lucide:file-plus-2",
+    "scaffold_path": "new-note.typ",
+    "target_folder": "",
+    "filename_pattern": "",
+    "creation_mode": "create_and_open",
+    "hotkey": "Ctrl+N",
+    "show_in_toolbar": false,
+    "description": "Create a new note. This rule is used by the file tree's New Note button and Ctrl+N.",
+    "builtin": true,
+    "typst_template": "",
+    "disabled": false
+  },
+  {
+    "id": "daily-note",
+    "name": "Daily Note",
+    "icon_emoji": "lucide:file-heart",
+    "scaffold_path": "daily-note.typ",
+    "target_folder": "Daily/{{date:YYYY}}",
+    "filename_pattern": "{{date:YYYY-MM-DD}}",
+    "creation_mode": "create_and_open",
+    "hotkey": "Ctrl+D",
+    "show_in_toolbar": true,
+    "description": "Create or open today's daily note",
+    "builtin": true,
+    "typst_template": "",
+    "disabled": false
+  },
+  {
+    "id": "permanent-note",
+    "name": "Permanent Note",
+    "icon_emoji": "lucide:lightbulb",
+    "scaffold_path": "permanent-note.typ",
+    "target_folder": "Notes",
+    "filename_pattern": "",
+    "creation_mode": "create_and_open",
+    "hotkey": null,
+    "show_in_toolbar": true,
+    "description": "Create a permanent note: one idea, in your own words, in the Notes folder.",
+    "builtin": false,
+    "typst_template": "",
+    "disabled": false
+  }
+]

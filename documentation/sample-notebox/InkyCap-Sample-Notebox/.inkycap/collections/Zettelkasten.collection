@@ -1,0 +1,17 @@
+icon: null
+description: Permanent and structure notes, in the order they were written.
+filters:
+  and:
+  - file.folder == "Notes"
+views:
+- type: table
+  name: By ID
+  order:
+  - zid
+  - title
+  - stage
+  - file.links
+  - file.backlinks
+  sort:
+  - property: zid
+    direction: ASC

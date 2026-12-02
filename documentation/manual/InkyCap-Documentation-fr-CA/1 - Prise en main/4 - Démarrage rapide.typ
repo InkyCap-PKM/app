@@ -22,6 +22,8 @@ Une *_boîte de notes_* est le dossier où vivent toutes vos notes, et InkyCap t
 
 Après le lancement d'InkyCap, la première chose que vous verrez est un écran intitulé *« Ouvrez une boîte de notes pour continuer »*. InkyCap a besoin d'une #highlight[boîte de notes] active pour faire quoi que ce soit.
 
+#callout("tip")[Vous découvrez InkyCap? Cliquez plutôt sur *Essayer la boîte de notes d'exemple* pour obtenir une copie d'une petite boîte de notes remplie d'exemples, avec une note *Start Here* qui en présente les fonctions. Voyez #wikilink("3 - Configurer votre boîte de notes", label: "sample-notebox", display: "Essayer la boîte de notes d'exemple").]
+
 Pour démarrer une boîte de notes toute neuve :
 
 + Cliquez sur *« Ouvrir ou créer une boîte de notes… »*.

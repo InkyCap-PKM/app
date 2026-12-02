@@ -1,0 +1,24 @@
+{
+  "files": {
+    "new_note_location": "root",
+    "new_note_folder": "",
+    "attachment_folder": "Assets",
+    "excluded_files_regex": [],
+    "folder_grouping": "before"
+  },
+  "startup": {
+    "target": "",
+    "last_active_file": null
+  },
+  "journal_scroll": {
+    "date_sort": "note_date",
+    "anchor_scope": "all",
+    "custom_scope_folder": ""
+  },
+  "citations": {
+    "source": "file",
+    "bibliography_path": "references.yml",
+    "custom_csl_path": null
+  },
+  "git": null
+}

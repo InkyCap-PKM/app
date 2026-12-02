@@ -309,8 +309,8 @@
 }
 
 /* ── "Open a notebox to continue" overlay (NoteboxRequiredOverlay) ─────────
-   A blocking .app-modal: the list reopens a known notebox, the footer button
-   opens or creates one. Shown whenever no notebox is open, so it can't be
+   A blocking .app-modal: the list reopens a known notebox, and the footer
+   buttons make a copy of the sample notebox or open or create one. Shown whenever no notebox is open, so it can't be
    dismissed. */
 .notebox-required__open-btn {
   display: inline-flex;

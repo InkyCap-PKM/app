@@ -28,15 +28,16 @@ typst query path/to/note.typ "<inkycap-note>" --field value --one
 ```
 Tags use the `<inkycap-tag>` label and links use `<inkycap-link>`. Paths InkyCap writes into your notes (for images, data files, and bibliographies) start with `/`, which Typst resolves against the notebox root, so they stay correct as notes move around. ]
 
-== Three ways to start a notebox
+== Four ways to start a notebox
 
-You can begin a notebox in three ways. The first is the most common and is described in depth below; the other two are quick pointers to fuller pages.
+You can begin a notebox in four ways. The first is the most common and is described in depth below; the others are quick pointers to fuller pages.
 
-You'll find all three in *Settings*, under the *Notebox Management* section (see #wikilink("2 - Settings")):
+You'll find all four in *Settings*, under the *Notebox Management* section (see #wikilink("2 - Settings")):
 
 + *New notebox* creates an empty notebox on your own computer. Start fresh, or copy your files and preferences from a notebox you already have.
 + *Clone from remote* downloads an existing notebox from a shared Git repository to work on it with others online.
 + *Import package* creates a notebox from a package file that a collaborator sent to you (for example, as an e-mail attachment).
++ *Sample notebox* makes your own copy of a small notebox of example notes, to explore InkyCap and practise on.
 
 === Creating a new notebox
 
@@ -63,6 +64,15 @@ If a colleague has put a notebox in a shared git repository, use *Clone from rem
 === Joining a notebox shared offline
 
 If a collaborator sent you a notebox as a package file (when not using a shared server or for privacy), use *Import package*. If the package was encrypted, you'll be asked for its password. #wikilink("1 - Collaboration") covers this too.
+
+=== Trying the sample notebox <sample-notebox>
+
+The sample notebox belongs to an imaginary graduate student who reads a handful of real, public-domain or openly licensed sources over four weeks, takes literature notes on them, links her own ideas together, keeps daily notes, and drafts a conference proposal. Nearly every InkyCap feature appears somewhere in it, and its *Start Here* note says where.
+
++ Choose *Sample notebox* in Settings, *Try the sample notebox* on the welcome overlay, or run *Create Sample Notebox…* from the command palette.
++ Pick the folder to put it in. InkyCap makes a new folder there called _InkyCap Sample Notebox_ (numbered if you already have one), opens it, and shows *Start Here*.
+
+The copy is an ordinary notebox that belongs to you: change, add or delete anything. To start over, create the sample again; your earlier copy is left as it is. To remove a copy, remove it from the list in Settings and delete its folder. The sample's notes are in English, with some passages in French.
 
 #callout("note")[ Bringing in and converting a stack of existing Markdown files is a different task. That's *importing notes into a notebox you already have*, not creating a notebox. See #wikilink("2 - Importing Existing Notes"). ]
 

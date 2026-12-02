@@ -14,6 +14,7 @@ import {
 } from "../../stores/notebox";
 import { noteboxSettings } from "../../stores/settings";
 import { maybeSeedNotebox } from "../../stores/notebox-seed";
+import { createAndOpenSampleNotebox } from "../../stores/sample-notebox";
 import { showToast, toastError } from "../../stores/toasts";
 import { promptConfirm, promptConfirmWithCheckbox } from "../../stores/prompt";
 import { disableCollaboration, reconnectCollaboration, setupPackageHandoff } from "../../stores/git";
@@ -203,6 +204,20 @@ export function NoteboxManagementSection(props: { onClose: () => void }) {
       await ipc.showInExplorer(path);
     } catch (err) {
       showToast("error", t("settings.notebox.openFileManagerFailed", { error: errorText(err) }));
+    }
+  }
+
+  // Make a copy of the sample notebox, open it, and close Settings. Settings
+  // stays open if the folder dialog was cancelled.
+  const [creatingSample, setCreatingSample] = createSignal(false);
+  async function handleSample() {
+    setCreatingSample(true);
+    try {
+      if ((await createAndOpenSampleNotebox()) !== null) props.onClose();
+    } catch (err) {
+      showToast("error", t("sampleNotebox.failed", { error: errorText(err) }));
+    } finally {
+      setCreatingSample(false);
     }
   }
 
@@ -613,6 +628,14 @@ export function NoteboxManagementSection(props: { onClose: () => void }) {
             title={t("settings.notebox.importTooltip")}
           >
             {t("settings.notebox.import")}
+          </button>
+          <button
+            class="settings__detect-btn"
+            onClick={handleSample}
+            disabled={creatingSample()}
+            title={t("sampleNotebox.tooltip")}
+          >
+            {t("settings.notebox.sample")}
           </button>
         </div>
       </div>

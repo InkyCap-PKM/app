@@ -1134,6 +1134,56 @@ fn seed_notebox_from_source_blocking(
     })
 }
 
+/// Where [`create_sample_notebox`] put the new copy of the sample.
+#[derive(Debug, serde::Serialize)]
+pub struct CreatedSampleNotebox {
+    /// The new notebox's folder.
+    pub notebox_path: String,
+    /// The note to open first.
+    pub start_note_path: String,
+}
+
+/// Write a copy of the bundled sample notebox into a new folder called `name`
+/// inside `parent` (numbered, as in "name 2", if that folder exists). The
+/// copy is not opened; the caller opens it. `name` comes from the frontend so
+/// it can be translated, and must be a plain folder name.
+#[tauri::command]
+pub async fn create_sample_notebox(
+    parent: String,
+    name: String,
+) -> Result<CreatedSampleNotebox, InkyCapError> {
+    let parent = std::path::PathBuf::from(&parent);
+    if !parent.is_dir() {
+        return Err(InkyCapError::InvalidPath(format!(
+            "Not a folder: {}",
+            parent.display() // path-stringification-ok: error message
+        )));
+    }
+    let name = name.trim().to_string();
+    let is_plain_name = !name.is_empty()
+        && std::path::Path::new(&name).components().count() == 1
+        && matches!(
+            std::path::Path::new(&name).components().next(),
+            Some(std::path::Component::Normal(_))
+        );
+    if !is_plain_name {
+        return Err(InkyCapError::BadRequest(format!(
+            "Not a plain folder name: {name}"
+        )));
+    }
+
+    let dest = crate::sample_notebox::unused_folder(&parent, &name);
+    let written = dest.clone();
+    tauri::async_runtime::spawn_blocking(move || crate::sample_notebox::write_sample(&written))
+        .await
+        .map_err(|e| std::io::Error::other(format!("sample notebox task failed: {e}")))??;
+
+    Ok(CreatedSampleNotebox {
+        notebox_path: to_frontend_string(&dest),
+        start_note_path: to_frontend_string(&dest.join(crate::sample_notebox::START_NOTE)),
+    })
+}
+
 #[cfg(test)]
 mod seed_tests {
     use super::*;

@@ -1,0 +1,30 @@
+icon: null
+description: Every literature note, with its reading status and rating.
+filters:
+  and:
+  - file.name != this.file.name
+  - file.folder == "Literature"
+views:
+- type: table
+  name: All sources
+  order:
+  - title
+  - author
+  - year
+  - status
+  - rating
+  sort:
+  - property: year
+    direction: ASC
+- type: table
+  name: Still reading
+  filters:
+    and:
+    - status != "done"
+  order:
+  - title
+  - status
+  - file.backlinks
+  sort:
+  - property: title
+    direction: ASC

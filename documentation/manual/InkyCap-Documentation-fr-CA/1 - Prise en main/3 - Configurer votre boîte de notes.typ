@@ -29,7 +29,7 @@ typst query path/to/note.typ "<inkycap-note>" --field value --one
 ```
 Les étiquettes utilisent le label `<inkycap-tag>` et les liens utilisent `<inkycap-link>`. Les chemins qu'InkyCap inscrit dans vos notes (pour les images, les fichiers de données et les bibliographies) commencent par `/`, que Typst résout par rapport à la racine de la boîte de notes, de sorte qu'ils restent corrects à mesure que les notes se déplacent. ]
 
-== Trois façons de démarrer une boîte de notes
+== Quatre façons de démarrer une boîte de notes
 
 Vous pouvez démarrer une boîte de notes de trois façons. La première est la plus courante et est décrite en détail ci-dessous ; les deux autres sont de brefs renvois vers des pages plus complètes.
 
@@ -38,6 +38,7 @@ Vous trouverez les trois dans *Paramètres*, sous la section *Gestion des boîte
 + *Nouvelle boîte de notes* crée une boîte de notes vide sur votre propre ordinateur. Partez de zéro, ou copiez vos fichiers et préférences depuis une boîte de notes que vous possédez déjà.
 + *Cloner depuis un dépôt distant* télécharge une boîte de notes existante depuis un dépôt Git partagé pour y travailler avec d'autres personnes en ligne.
 + *Importer un package* crée une boîte de notes à partir d'un fichier package qu'une collaboratrice ou un collaborateur vous a envoyé (par exemple, en pièce jointe d'un courriel).
++ *Boîte de notes d'exemple* crée votre propre copie d'une petite boîte de notes remplie d'exemples, pour explorer InkyCap et vous exercer.
 
 === Créer une nouvelle boîte de notes
 
@@ -64,6 +65,15 @@ Si une collègue ou un collègue a déposé une boîte de notes dans un dépôt 
 === Rejoindre une boîte de notes partagée hors ligne
 
 Si une collaboratrice ou un collaborateur vous a envoyé une boîte de notes sous forme de fichier package (lorsque vous n'utilisez pas de serveur partagé ou pour des raisons de confidentialité), utilisez *Importer un package*. Si le package était chiffré, on vous demandera son mot de passe. #wikilink("1 - Collaboration") couvre cela aussi.
+
+=== Essayer la boîte de notes d'exemple <sample-notebox>
+
+La boîte de notes d'exemple appartient à une étudiante des cycles supérieurs imaginaire qui, en quatre semaines, lit quelques sources réelles (du domaine public ou sous licence libre), prend des notes de lecture, relie ses propres idées, tient des notes quotidiennes et rédige une proposition de communication pour un colloque. Presque toutes les fonctions d'InkyCap y figurent quelque part, et sa note *Start Here* indique où.
+
++ Choisissez *Boîte de notes d'exemple* dans les paramètres, *Essayer la boîte de notes d'exemple* dans l'écran d'accueil, ou lancez *Créer la boîte de notes d'exemple…* depuis la palette de commandes.
++ Choisissez le dossier où la placer. InkyCap y crée un nouveau dossier nommé _Boîte de notes d'exemple InkyCap_ (numéroté si vous en avez déjà une), l'ouvre et affiche *Start Here*.
+
+La copie est une boîte de notes ordinaire qui vous appartient : modifiez, ajoutez ou supprimez ce que vous voulez. Pour repartir de zéro, créez de nouveau la boîte de notes d'exemple ; votre copie précédente reste telle quelle. Pour supprimer une copie, retirez-la de la liste dans les paramètres et supprimez son dossier. Les notes de l'exemple sont en anglais, avec quelques passages en français.
 
 #callout("note")[ Apporter et convertir une pile de fichiers Markdown existants est une tâche différente. Il s'agit d'*importer des notes dans une boîte de notes que vous possédez déjà*, et non de créer une boîte de notes. Voyez #wikilink("2 - Importer des notes existantes"). ]
 

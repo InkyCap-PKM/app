@@ -78,5 +78,20 @@ documentation/manual/*/.inkycap/*
 documentation/manual/*/.inkycap/collections/*
 !documentation/manual/*/.inkycap/collections/*.collection
 
+# The sample notebox can likewise be opened in InkyCap to edit it. Only the
+# .inkycap/ files that ship with it are kept: its settings, creation rules,
+# collections and its own scaffold.
+documentation/sample-notebox/*/.inkycap/*
+!documentation/sample-notebox/*/.inkycap/settings.json
+!documentation/sample-notebox/*/.inkycap/creation_rules.json
+!documentation/sample-notebox/*/.inkycap/collections/
+!documentation/sample-notebox/*/.inkycap/scaffolds/
+documentation/sample-notebox/*/.inkycap/scaffolds/*
+!documentation/sample-notebox/*/.inkycap/scaffolds/permanent-note.typ
+
 # Temporary workspace for planning documents that may or may not get used.
 plantemp/
+
+# Source material (full-text PDFs/EPUBs and bibliography exports) used to
+# write the sample notebox. Not redistributed; kept local only.
+demo-notebox-temp/
