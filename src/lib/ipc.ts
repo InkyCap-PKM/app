@@ -114,6 +114,8 @@ export async function getNoteboxInfo(): Promise<NoteboxInfo | null> {
   return invoke<NoteboxInfo | null>("get_notebox_info");
 }
 
+/** The registered noteboxes in the order they were added. Opening a notebox
+ *  doesn't change its place, so every list built from this stays steady. */
 export async function getNoteboxRegistry(): Promise<NoteboxRegistryEntry[]> {
   return invoke<NoteboxRegistryEntry[]>("get_notebox_registry");
 }

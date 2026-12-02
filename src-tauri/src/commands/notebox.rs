@@ -800,8 +800,9 @@ pub struct NoteboxRegistryItem {
     pub collaborative: bool,
 }
 
-/// Return all registered noteboxes sorted by most recently opened, each tagged
-/// with whether it is set up for git collaboration.
+/// Return all registered noteboxes in the order they were added, each tagged
+/// with whether it is set up for git collaboration. The order stays the same
+/// as noteboxes are opened, so lists built from it don't rearrange themselves.
 #[tauri::command]
 pub async fn get_notebox_registry() -> Result<Vec<NoteboxRegistryItem>, InkyCapError> {
     let cfg = config::load_config();
@@ -809,7 +810,6 @@ pub async fn get_notebox_registry() -> Result<Vec<NoteboxRegistryItem>, InkyCapE
     // The system documentation notebox is reachable only from the F1 Help
     // panel — never list it among the user's noteboxes.
     entries.retain(|e| !is_docs_notebox(&e.path));
-    entries.sort_by_key(|b| std::cmp::Reverse(b.last_opened));
     Ok(entries
         .into_iter()
         .map(|e| {

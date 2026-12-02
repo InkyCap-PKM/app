@@ -1,5 +1,5 @@
 import { errorText } from "./lib/errors";
-import { Component, createEffect, createSignal, ErrorBoundary, onCleanup, onMount, Show } from "solid-js";
+import { Component, createEffect, createSignal, ErrorBoundary, onCleanup, onMount, Show, untrack } from "solid-js";
 import LeftSidebar from "./components/LeftSidebar";
 import MainContent from "./components/MainContent";
 import RightPanel from "./components/RightPanel";
@@ -35,7 +35,14 @@ import CitationStylePickerHost from "./components/CitationStylePickerHost";
 import NoteboxSeedHost from "./components/NoteboxSeedHost";
 import TypAuditDialog from "./components/TypAuditDialog";
 import NameAuditDialog from "./components/NameAuditDialog";
-import { initNotebox, openNotebox, showNoteboxPicker, noteboxInfo, initAttempted } from "./stores/notebox";
+import {
+  initNotebox,
+  openNotebox,
+  showNoteboxPicker,
+  noteboxInfo,
+  noteboxUiKey,
+  initAttempted,
+} from "./stores/notebox";
 import { initTheme, applyFontSettings } from "./stores/theme";
 import { initLocale, syncLocaleFromSettings } from "./stores/locale";
 import { maybeCheckOnStartup } from "./stores/updater";
@@ -176,30 +183,30 @@ const App: Component = () => {
   });
 
   // The collaboration pane also serves setting up a non-collaborative notebox
-  // (its SetupForm), so only leave it when the active notebox stops being
-  // collaborative while it is showing (a switch, or Stop collaborating), not
-  // when the user opens it to set up. Watch the true → false change, not the
-  // state, so opening it doesn't bounce away. Falls back to Collections for a
+  // (its SetupForm), so opening it there is allowed. It is left, and forgotten
+  // as the pane to return to, when the window opens a notebox that isn't
+  // collaborative or the open notebox stops being collaborative (Stop
+  // collaborating). Only those two changes are watched, not the pane itself,
+  // so opening the pane doesn't bounce away. Falls back to Collections for a
   // collection tab, else the last browse pane (or the file tree).
-  let prevSidebarMode = sidebarMode();
   let wasCollaborative = collaborative();
+  let prevNoteboxUiKey = noteboxUiKey();
   createEffect(() => {
-    const mode = sidebarMode();
     const isCollaborative = collaborative();
-    const becameNonCollaborative = wasCollaborative && !isCollaborative;
-    const stayedOnPane = mode === "collaboration" && prevSidebarMode === "collaboration";
-    prevSidebarMode = mode;
+    // Bumped once each opened notebox's settings have loaded.
+    const uiKey = noteboxUiKey();
+    const openedNotebox = uiKey !== prevNoteboxUiKey;
+    const stoppedCollaborating = wasCollaborative && !isCollaborative;
     wasCollaborative = isCollaborative;
-    if (stayedOnPane && becameNonCollaborative) {
+    prevNoteboxUiKey = uiKey;
+    if (isCollaborative || !(openedNotebox || stoppedCollaborating)) return;
+    untrack(() => {
+      // Otherwise opening a note would bring the pane straight back.
+      if (lastBrowseMode === "collaboration") lastBrowseMode = "filetree";
+      if (sidebarMode() !== "collaboration") return;
       const active = tabs.find((t) => t.id === activeTabId());
-      setSidebarMode(
-        active?.type === "collection"
-          ? "collections"
-          : lastBrowseMode === "collaboration"
-            ? "filetree"
-            : lastBrowseMode,
-      );
-    }
+      setSidebarMode(active?.type === "collection" ? "collections" : lastBrowseMode);
+    });
   });
 
   const toggleSettings = () => {

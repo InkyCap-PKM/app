@@ -21,7 +21,9 @@ pub struct AppConfig {
 impl AppConfig {
     /// Add or update a notebox in the registry. If one with the same canonical
     /// path exists, update its `last_opened` (`display_name` is set only when
-    /// first added); otherwise add it.
+    /// first added) and leave it where it is; otherwise add it at the end. The
+    /// registry's order is the order noteboxes were added, which is the order
+    /// the app lists them in.
     pub fn upsert_notebox(&mut self, path: &str, display_name: &str) {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -91,4 +93,26 @@ pub fn save_config(config: &AppConfig) -> Result<()> {
     let json = serde_json::to_string_pretty(config)?;
     std::fs::write(&path, json)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upsert_keeps_noteboxes_in_the_order_added() {
+        let mut cfg = AppConfig::default();
+        cfg.upsert_notebox("/notes/first", "First");
+        cfg.upsert_notebox("/notes/second", "Second");
+        cfg.upsert_notebox("/notes/third", "Third");
+        // Opening an earlier notebox again must not move it.
+        cfg.upsert_notebox("/notes/first", "First");
+
+        let paths: Vec<&str> = cfg
+            .notebox_registry
+            .iter()
+            .map(|e| e.path.as_str())
+            .collect();
+        assert_eq!(paths, ["/notes/first", "/notes/second", "/notes/third"]);
+    }
 }
