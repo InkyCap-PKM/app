@@ -18,10 +18,23 @@ export interface FileEntry {
 
 const [fileList, setFileList] = createSignal<FileEntry[]>([]);
 
-/** Whether a file is a note (a `.typ` file) rather than an attachment such as
- *  a PDF or an image. The file list holds both. */
+/** Whether a file name is a note's (a `.typ` file) rather than an
+ *  attachment's, such as a PDF or an image. */
+function isNoteName(name: string): boolean {
+  return /\.typ$/i.test(name);
+}
+
+/** Whether a file is a note rather than an attachment. The file list holds
+ *  both. */
 export function isNoteFile(entry: FileEntry): boolean {
-  return /\.typ$/i.test(entry.name);
+  return isNoteName(entry.name);
+}
+
+/** Whether a file tree holds at least one note, in any folder. */
+export function treeHasNote(nodes: FileTreeNode[]): boolean {
+  return nodes.some((node) =>
+    node.is_dir ? treeHasNote(node.children ?? []) : isNoteName(node.name),
+  );
 }
 
 /** Flatten a file tree into a flat list of file entries. */

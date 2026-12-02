@@ -1803,7 +1803,7 @@ const RightPanel: Component = () => {
                   when={addingProp()}
                   fallback={
                     <button
-                      class="right-panel__add-btn"
+                      class="btn btn--dashed btn--sm right-panel__add-btn"
                       onClick={() => { loadPropertyKeysForAutocomplete(); setAddingProp(true); }}
                     >
                       {t("rightPanel.addProperty")}

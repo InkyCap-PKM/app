@@ -127,6 +127,17 @@ const NoteboxRequiredOverlay: Component = () => {
                 </For>
               </div>
             </Show>
+
+            {/* First start only (no noteboxes yet): where to bring in notes
+                from a Markdown tool, which happens once a notebox exists. */}
+            <Show when={noteboxRegistry().length === 0}>
+              <div class="app-modal__hint">
+                {t("noteboxRequired.markdownHint", {
+                  settings: t("settings.title"),
+                  tab: t("settings.tab.export"),
+                })}
+              </div>
+            </Show>
           </div>
           <div class="app-modal__footer">
             <button

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { folderPaths, isNoteFile, treeFolderPath, type FileEntry } from "./filelist";
+import { folderPaths, isNoteFile, treeFolderPath, treeHasNote, type FileEntry } from "./filelist";
 import type { FileTreeNode } from "../lib/types";
 
 /** A file list entry; only `folder` matters here. */
@@ -63,5 +63,27 @@ describe("treeFolderPath", () => {
 
   it("is null for a folder that isn't in the tree", () => {
     expect(treeFolderPath(tree, "/elsewhere/2 Box")).toBeNull();
+  });
+});
+
+describe("treeHasNote", () => {
+  const node = (path: string, children?: FileTreeNode[]): FileTreeNode => ({
+    name: path.slice(path.lastIndexOf("/") + 1),
+    path,
+    is_dir: children !== undefined,
+    children,
+    modified_time: 0,
+    created_time: 0,
+  });
+
+  it("is false for an empty notebox, or one holding only attachments and folders", () => {
+    expect(treeHasNote([])).toBe(false);
+    expect(
+      treeHasNote([node("/nb/Attachments", [node("/nb/Attachments/figure.png")]), node("/nb/Empty", [])]),
+    ).toBe(false);
+  });
+
+  it("finds a note in any folder", () => {
+    expect(treeHasNote([node("/nb/2 Box", [node("/nb/2 Box/Drafts", [node("/nb/2 Box/Drafts/Idea.typ")])])])).toBe(true);
   });
 });

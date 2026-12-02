@@ -70,7 +70,7 @@ Si une collaboratrice ou un collaborateur vous a envoyé une boîte de notes sou
 
 La boîte de notes d'exemple appartient à une étudiante des cycles supérieurs imaginaire qui, en quatre semaines, lit quelques sources réelles (du domaine public ou sous licence libre), prend des notes de lecture, relie ses propres idées, tient des notes quotidiennes et rédige une proposition de communication pour un colloque. Presque toutes les fonctions d'InkyCap y figurent quelque part, et sa note *Start Here* indique où.
 
-+ Choisissez *Boîte de notes d'exemple* dans les paramètres, *Essayer la boîte de notes d'exemple* dans l'écran d'accueil, ou lancez *Créer la boîte de notes d'exemple…* depuis la palette de commandes.
++ Choisissez *Boîte de notes d'exemple* dans les paramètres, ou *Essayer la boîte de notes d'exemple* dans l'écran d'accueil.
 + Choisissez le dossier où la placer. InkyCap y crée un nouveau dossier nommé _Boîte de notes d'exemple InkyCap_ (numéroté si vous en avez déjà une), l'ouvre et affiche *Start Here*.
 
 La copie est une boîte de notes ordinaire qui vous appartient : modifiez, ajoutez ou supprimez ce que vous voulez. Pour repartir de zéro, créez de nouveau la boîte de notes d'exemple ; votre copie précédente reste telle quelle. Pour supprimer une copie, retirez-la de la liste dans les paramètres et supprimez son dossier. Les notes de l'exemple sont en anglais, avec quelques passages en français.

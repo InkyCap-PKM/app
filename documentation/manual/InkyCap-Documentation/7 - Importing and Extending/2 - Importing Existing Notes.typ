@@ -12,7 +12,7 @@
 
 If you already keep notes in markdown files (including in a tool like Obsidian), you don't have to start from scratch. InkyCap can read those files, convert their markdown format into Typst-formatted notes, and tidy up their links, images, and metadata along the way. This page walks you through importing a whole folder of notes, bringing in a single Markdown file, and the smaller everyday task of pasting a snippet of Markdown into a note you're already writing.
 
-#callout("note")[Import runs *into the notebox you currently have open*. If you want a clean slate, first create or open an empty notebox (see #wikilink("3 - Setting Up Your Notebox")), then import into it.]
+#callout("note")[Import runs *into the notebox you currently have open*. If you want a clean slate, first create or open an empty notebox (see #wikilink("3 - Setting Up Your Notebox")), then import into it. While a notebox has no notes, the file tree shows a link, _Click here if you would like to import and convert Markdown files._, that opens Settings at the import.]
 
 == Importing a Markdown folder or Obsidian vault
 

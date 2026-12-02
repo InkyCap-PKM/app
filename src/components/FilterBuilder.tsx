@@ -274,11 +274,11 @@ const FilterGroupEditor: Component<{
       </div>
 
       <div class="filter-builder__add-row">
-        <button class="filter-builder__add" onClick={addLeaf}>
+        <button class="btn btn--dashed btn--sm" onClick={addLeaf}>
           {t("filter.addRow")}
         </button>
         <Show when={props.depth < MAX_DEPTH}>
-          <button class="filter-builder__add" onClick={addGroup}>
+          <button class="btn btn--dashed btn--sm" onClick={addGroup}>
             {t("filter.addGroup")}
           </button>
         </Show>

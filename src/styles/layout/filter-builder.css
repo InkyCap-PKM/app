@@ -124,19 +124,3 @@
   color: var(--accent-danger);
 }
 
-.filter-builder__add {
-  background: none;
-  border: 1px dashed var(--border-input);
-  border-radius: var(--radius-control);
-  color: var(--fg-muted);
-  cursor: pointer;
-  padding: 4px 10px;
-  font-size: var(--text-base);
-  text-align: left;
-}
-
-.filter-builder__add:hover {
-  border-color: var(--fg-muted);
-  color: var(--fg-secondary);
-}
-

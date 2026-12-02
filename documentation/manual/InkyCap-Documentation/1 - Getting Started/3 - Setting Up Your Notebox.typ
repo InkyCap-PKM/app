@@ -69,7 +69,7 @@ If a collaborator sent you a notebox as a package file (when not using a shared 
 
 The sample notebox belongs to an imaginary graduate student who reads a handful of real, public-domain or openly licensed sources over four weeks, takes literature notes on them, links her own ideas together, keeps daily notes, and drafts a conference proposal. Nearly every InkyCap feature appears somewhere in it, and its *Start Here* note says where.
 
-+ Choose *Sample notebox* in Settings, *Try the sample notebox* on the welcome overlay, or run *Create Sample Notebox…* from the command palette.
++ Choose *Sample notebox* in Settings, or *Try the sample notebox* on the welcome overlay.
 + Pick the folder to put it in. InkyCap makes a new folder there called _InkyCap Sample Notebox_ (numbered if you already have one), opens it, and shows *Start Here*.
 
 The copy is an ordinary notebox that belongs to you: change, add or delete anything. To start over, create the sample again; your earlier copy is left as it is. To remove a copy, remove it from the list in Settings and delete its folder. The sample's notes are in English, with some passages in French.

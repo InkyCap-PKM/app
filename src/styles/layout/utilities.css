@@ -10,6 +10,8 @@
      .btn--secondary  neutral bordered action
      .btn--danger     destructive action (outlined, accent-danger)
      .btn--ghost      borderless text action
+     .btn--dashed     dashed outline, for an optional action offered in place
+                      (an empty pane's suggestion)
    Square icon-only buttons use .ui-icon-btn. */
 .btn {
   display: inline-flex;
@@ -83,6 +85,20 @@
 }
 
 .btn--ghost:hover:not(:disabled) {
+  color: var(--fg-primary);
+  background: var(--bg-hover);
+}
+
+.btn--dashed {
+  background: none;
+  border: 1px dashed var(--border-input);
+  color: var(--fg-secondary);
+  justify-content: flex-start;
+  text-align: start;
+}
+
+.btn--dashed:hover:not(:disabled) {
+  border-color: var(--fg-muted);
   color: var(--fg-primary);
   background: var(--bg-hover);
 }

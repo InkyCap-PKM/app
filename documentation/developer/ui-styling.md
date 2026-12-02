@@ -70,6 +70,7 @@ button — that is exactly the duplication this system replaced.
 | `.btn--secondary` | neutral bordered action |
 | `.btn--danger` | outlined destructive action (accent-danger) |
 | `.btn--ghost` | borderless text action |
+| `.btn--dashed` | dashed outline, text from the start; an optional action offered in place, such as an empty pane's suggestion |
 | `.btn--sm` | compact size modifier (dense footers/toolbars) |
 
 The base supplies geometry, `:disabled`, a `transition`, and the

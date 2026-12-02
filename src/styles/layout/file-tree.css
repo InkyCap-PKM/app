@@ -174,3 +174,12 @@ svg.lucide {
   color: var(--fg-muted);
 }
 
+/* A hint that is itself an action: a button spanning the pane. */
+.sidebar-hint__action {
+  width: 100%;
+}
+
+.sidebar-hint__action > svg {
+  flex-shrink: 0;
+}
+

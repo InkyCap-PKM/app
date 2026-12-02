@@ -20,6 +20,7 @@ import {
   FilePlus2,
   Folder,
   Download,
+  FileInput,
   Tag,
   X,
   ChevronRight,
@@ -49,7 +50,7 @@ import { compareName, compareZid } from "../lib/sort";
 import { settings, updateSetting, noteboxSettings } from "../stores/settings";
 import type { FileSortMode } from "../lib/types";
 import { noteboxInfo, noteboxUiKey, fileTreeVersion, propertyVersion, bumpPropertyVersion } from "../stores/notebox";
-import { treeFolderPath } from "../stores/filelist";
+import { treeFolderPath, treeHasNote } from "../stores/filelist";
 import { quoteFilterValue } from "../lib/search-completion";
 import { openTab, openCreatedNote, closeTab, tabs, getActiveTab, activeNotePath } from "../stores/tabs";
 import { flushEditorsAt } from "../stores/editor-writes";
@@ -340,6 +341,14 @@ const LeftSidebar: Component<LeftSidebarProps> = (props) => {
     const filtered = visibleFileTree(tree);
     return sortFileTree(filtered, fileSortMode(), noteboxSettings.files.folder_grouping);
   });
+
+  // A notebox with no notes yet may be a new one for notes from a Markdown
+  // tool, so the file tree points to Markdown import until the first note.
+  const noteboxHasNotes = createMemo(() => treeHasNote(filteredFileTree()));
+  const openMarkdownImport = () =>
+    document.dispatchEvent(
+      new CustomEvent("inkycap:open-settings", { detail: { tab: "export" } }),
+    );
 
   /// Collections filtered by the search box and sorted. A zero (unknown)
   /// timestamp is handled in date modes.
@@ -1717,6 +1726,17 @@ const LeftSidebar: Component<LeftSidebarProps> = (props) => {
                 when={fileTree() !== undefined}
                 fallback={<p class="sidebar-hint">{t("common.loading")}</p>}
               >
+                <Show when={!noteboxHasNotes()}>
+                  <div class="sidebar-hint">
+                    <button
+                      class="btn btn--dashed btn--sm sidebar-hint__action"
+                      onClick={openMarkdownImport}
+                    >
+                      <FileInput size={14} />
+                      {t("leftSidebar.importMarkdownHint")}
+                    </button>
+                  </div>
+                </Show>
                 {/* Root drop zone: a drag released outside any folder row
                     lands here and moves the item to the notebox root. Rows
                     stop propagation on their own drag events, so this only
