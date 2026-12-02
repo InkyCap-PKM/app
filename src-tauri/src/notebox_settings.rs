@@ -10,6 +10,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+use crate::bookmarks::Bookmark;
 use crate::errors::Result;
 use crate::git::auth::GitIdentity;
 
@@ -108,6 +109,8 @@ impl NoteboxGitConfig {
 /// gitignored `.inkycap/local.json`. Other per-machine state (window state,
 /// caches, search index) already lives outside the notebox; keeping the startup
 /// cursor here keeps `settings.json` free of device-specific changes.
+///
+/// Change it with [`update_local_state`], never a separate load and save.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct NoteboxLocalState {
@@ -142,6 +145,10 @@ pub struct NoteboxLocalState {
     /// two clones of a repo can commit as different people. Falls back to git
     /// config when `None`.
     pub git_identity: Option<GitIdentity>,
+    /// The user's bookmarks in this notebox, in the order shown, with
+    /// notebox-relative paths (see [`crate::bookmarks`]). Kept here rather than
+    /// in the shared `settings.json` because they are one person's choice.
+    pub bookmarks: Vec<Bookmark>,
 }
 
 /// Journal Scroll settings. Entirely per-notebox: each notebox has its own
@@ -242,8 +249,28 @@ pub fn load_local_state(notebox_root: &Path) -> NoteboxLocalState {
         .unwrap_or_default()
 }
 
+/// Serializes changes to `local.json`, which bookmark, settings and git
+/// commands all write, so one writer can't save over another's change.
+static LOCAL_STATE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Load the notebox's `local.json`, let `change` edit it, and save it, with no
+/// other change able to come in between. Every change to `local.json` goes
+/// through here. Returns what `change` returns. Blocks briefly on file I/O.
+pub fn update_local_state<R>(
+    notebox_root: &Path,
+    change: impl FnOnce(&mut NoteboxLocalState) -> R,
+) -> Result<R> {
+    let _guard = LOCAL_STATE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut local = load_local_state(notebox_root);
+    let out = change(&mut local);
+    save_local_state(notebox_root, &local)?;
+    Ok(out)
+}
+
 /// Save per-notebox local (per-machine) state. Creates `.inkycap/` if needed.
-pub fn save_local_state(notebox_root: &Path, local: &NoteboxLocalState) -> Result<()> {
+fn save_local_state(notebox_root: &Path, local: &NoteboxLocalState) -> Result<()> {
     let path = local_state_path(notebox_root);
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -278,10 +305,10 @@ pub fn load_settings(notebox_root: &Path) -> NoteboxSettings {
 pub fn save_settings(notebox_root: &Path, settings: &NoteboxSettings) -> Result<()> {
     // 1. Per-machine state → local.json, merged with what is there so fields
     //    outside `NoteboxSettings` (e.g. `last_sync_oid`) survive.
-    let mut local = load_local_state(notebox_root);
-    local.last_active_file = settings.startup.last_active_file.clone();
-    local.git = settings.git.clone();
-    save_local_state(notebox_root, &local)?;
+    update_local_state(notebox_root, |local| {
+        local.last_active_file = settings.startup.last_active_file.clone();
+        local.git = settings.git.clone();
+    })?;
 
     // 2. Shared state → settings.json, with the per-machine fields blanked so
     //    they never get committed and travel to collaborators.

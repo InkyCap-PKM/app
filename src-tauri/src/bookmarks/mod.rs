@@ -1,11 +1,22 @@
-// Bookmarks: user-managed list of quick-access items.
-// Persisted at $CONFIG_DIR/inkycap/bookmarks.json.
+//! Bookmarks: the user's quick-access list for one notebox.
+//!
+//! Each notebox keeps its own list in the per-machine `.inkycap/local.json`
+//! ([`crate::notebox_settings::NoteboxLocalState::bookmarks`]), since which
+//! notes someone bookmarks is their own choice and not shared with
+//! collaborators. Paths are stored relative to the notebox root, with forward
+//! slashes, so the list survives the notebox being moved; they cross IPC as
+//! absolute paths ([`to_frontend`], [`to_stored`]).
 
-use std::path::PathBuf;
+mod legacy;
+
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::errors::Result;
+use crate::errors::{InkyCapError, Result};
+use crate::storage::{to_frontend_string, validate_notebox_path};
+
+pub use legacy::migrate_app_wide_bookmarks;
 
 /// A single bookmark entry.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -42,11 +53,9 @@ impl BookmarkKind {
                 format!("heading\u{1}{path}\u{1}{heading}")
             }
             BookmarkKind::Search { query } => format!("search\u{1}{query}"),
-            BookmarkKind::AgendaView {
-                name,
-                notebox,
-                filter,
-            } => format!("agenda\u{1}{notebox}\u{1}{name}\u{1}{filter}"),
+            BookmarkKind::AgendaView { name, filter } => {
+                format!("agenda\u{1}{name}\u{1}{filter}")
+            }
         }
     }
 }
@@ -67,36 +76,42 @@ pub enum BookmarkKind {
     },
     /// A bookmarked collection (.collection file).
     Collection { path: String, name: String },
-    /// A saved Agenda view: a named filter for the notebox it was made in.
-    /// `filter` is a JSON `AgendaFilterSnapshot`, whose shape is up to the
-    /// frontend.
-    AgendaView {
-        name: String,
-        notebox: String,
-        filter: String,
-    },
+    /// A saved Agenda view: a named filter. `filter` is a JSON
+    /// `AgendaFilterSnapshot`, whose shape is up to the frontend.
+    AgendaView { name: String, filter: String },
 }
 
-/// Load bookmarks from the config file. Returns empty vec if file doesn't exist.
-pub fn load_bookmarks() -> Result<Vec<Bookmark>> {
-    let path = bookmarks_path();
-    if !path.exists() {
-        return Ok(Vec::new());
-    }
-    let data = std::fs::read_to_string(&path)?;
-    let bookmarks: Vec<Bookmark> = serde_json::from_str(&data)?;
-    Ok(bookmarks)
+/// The bookmarks as the frontend sees them: stored notebox-relative paths
+/// turned into absolute paths under `canonical_root`.
+pub fn to_frontend(canonical_root: &Path, bookmarks: &[Bookmark]) -> Vec<Bookmark> {
+    bookmarks
+        .iter()
+        .cloned()
+        .map(|mut bookmark| {
+            if let Some(path) = bookmark.kind.path_mut() {
+                *path = to_frontend_string(&canonical_root.join(&*path));
+            }
+            bookmark
+        })
+        .collect()
 }
 
-/// Save bookmarks to the config file.
-pub fn save_bookmarks(bookmarks: &[Bookmark]) -> Result<()> {
-    let path = bookmarks_path();
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+/// A bookmark from the frontend in its stored form: an absolute path turned
+/// into one relative to `canonical_root`. Fails for a path outside the notebox.
+pub fn to_stored(canonical_root: &Path, mut kind: BookmarkKind) -> Result<BookmarkKind> {
+    if let Some(path) = kind.path_mut() {
+        let resolved = validate_notebox_path(canonical_root, Path::new(&*path))?;
+        *path = relative_string(canonical_root, &resolved).ok_or_else(|| {
+            InkyCapError::InvalidPath("bookmark path is outside the notebox".to_string())
+        })?;
     }
-    let data = serde_json::to_string_pretty(bookmarks)?;
-    std::fs::write(&path, data)?;
-    Ok(())
+    Ok(kind)
+}
+
+/// `path` relative to `root` in stored form (forward slashes), or `None` when
+/// it isn't inside `root`.
+pub(crate) fn relative_string(root: &Path, path: &Path) -> Option<String> {
+    path.strip_prefix(root).ok().map(to_frontend_string)
 }
 
 /// Add a bookmark and return its id. If an equivalent one exists (same path for
@@ -116,9 +131,9 @@ pub fn add_bookmark(bookmarks: &mut Vec<Bookmark>, kind: BookmarkKind) -> String
 }
 
 /// Update bookmarks pointing at `old` to `new` after a file or folder is
-/// renamed or moved: the file itself, or notes inside a moved folder. Paths are
-/// compared in the stored form (absolute, forward slashes). Returns true if any
-/// changed.
+/// renamed or moved: the file itself, or notes inside a moved folder. `old` and
+/// `new` are in the stored form (notebox-relative, forward slashes). Returns
+/// true if any changed.
 pub fn rewrite_paths_for_rename(bookmarks: &mut [Bookmark], old: &str, new: &str) -> bool {
     let mut changed = false;
     for bookmark in bookmarks.iter_mut() {
@@ -180,10 +195,6 @@ fn rand_u16() -> u16 {
     (nanos & 0xFFFF) as u16
 }
 
-fn bookmarks_path() -> PathBuf {
-    crate::app_paths::config_dir().join("bookmarks.json")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,9 +209,9 @@ mod tests {
     #[test]
     fn re_bookmarking_same_file_is_a_silent_no_op() {
         let mut bookmarks = Vec::new();
-        let first = add_bookmark(&mut bookmarks, note("/nb/a.typ", "A"));
+        let first = add_bookmark(&mut bookmarks, note("a.typ", "A"));
         // Same path, even a different display name, must not create a second entry.
-        let second = add_bookmark(&mut bookmarks, note("/nb/a.typ", "A renamed"));
+        let second = add_bookmark(&mut bookmarks, note("a.typ", "A renamed"));
         assert_eq!(bookmarks.len(), 1, "duplicate bookmark should not be added");
         assert_eq!(first, second, "should return the existing bookmark's id");
     }
@@ -208,8 +219,8 @@ mod tests {
     #[test]
     fn distinct_targets_still_add() {
         let mut bookmarks = Vec::new();
-        add_bookmark(&mut bookmarks, note("/nb/a.typ", "A"));
-        add_bookmark(&mut bookmarks, note("/nb/b.typ", "B"));
+        add_bookmark(&mut bookmarks, note("a.typ", "A"));
+        add_bookmark(&mut bookmarks, note("b.typ", "B"));
         add_bookmark(
             &mut bookmarks,
             BookmarkKind::Search {
@@ -223,7 +234,7 @@ mod tests {
     fn heading_dedupe_is_per_heading() {
         let mut bookmarks = Vec::new();
         let mk = |heading: &str| BookmarkKind::Heading {
-            path: "/nb/a.typ".into(),
+            path: "a.typ".into(),
             name: "A".into(),
             heading: heading.to_string(),
         };
@@ -237,11 +248,11 @@ mod tests {
     fn rename_rebases_exact_match() {
         let mut bookmarks = vec![Bookmark {
             id: "bm-1".into(),
-            kind: note("/nb/old.typ", "Old"),
+            kind: note("old.typ", "Old"),
         }];
-        let changed = rewrite_paths_for_rename(&mut bookmarks, "/nb/old.typ", "/nb/new.typ");
+        let changed = rewrite_paths_for_rename(&mut bookmarks, "old.typ", "new.typ");
         assert!(changed);
-        assert_eq!(bookmarks[0].kind.path_mut().unwrap(), "/nb/new.typ");
+        assert_eq!(bookmarks[0].kind.path_mut().unwrap(), "new.typ");
     }
 
     #[test]
@@ -249,24 +260,58 @@ mod tests {
         let mut bookmarks = vec![
             Bookmark {
                 id: "bm-1".into(),
-                kind: note("/nb/dir/child.typ", "Child"),
+                kind: note("dir/child.typ", "Child"),
             },
             Bookmark {
                 id: "bm-2".into(),
-                kind: note("/nb/dir-sibling/other.typ", "Other"),
+                kind: note("dir-sibling/other.typ", "Other"),
             },
         ];
-        let changed = rewrite_paths_for_rename(&mut bookmarks, "/nb/dir", "/nb/renamed");
+        let changed = rewrite_paths_for_rename(&mut bookmarks, "dir", "renamed");
         assert!(changed);
-        assert_eq!(
-            bookmarks[0].kind.path_mut().unwrap(),
-            "/nb/renamed/child.typ"
-        );
+        assert_eq!(bookmarks[0].kind.path_mut().unwrap(), "renamed/child.typ");
         // A sibling folder sharing the prefix `dir` must not be rebased.
         assert_eq!(
             bookmarks[1].kind.path_mut().unwrap(),
-            "/nb/dir-sibling/other.typ"
+            "dir-sibling/other.typ"
         );
+    }
+
+    #[test]
+    fn paths_are_stored_relative_and_shown_absolute() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = crate::storage::canonicalize_root(dir.path()).unwrap();
+        std::fs::create_dir(root.join("Literature")).unwrap();
+        std::fs::write(root.join("Literature/a.typ"), "").unwrap();
+        let absolute = to_frontend_string(&root.join("Literature/a.typ"));
+
+        let stored = to_stored(&root, note(&absolute, "A")).unwrap();
+        let BookmarkKind::Note { path, .. } = &stored else {
+            panic!("kind changed");
+        };
+        assert_eq!(path, "Literature/a.typ");
+
+        let shown = to_frontend(
+            &root,
+            &[Bookmark {
+                id: "bm-1".into(),
+                kind: stored,
+            }],
+        );
+        let BookmarkKind::Note { path, .. } = &shown[0].kind else {
+            panic!("kind changed");
+        };
+        assert_eq!(path, &absolute);
+    }
+
+    #[test]
+    fn a_path_outside_the_notebox_is_refused() {
+        let notebox = tempfile::tempdir().unwrap();
+        let elsewhere = tempfile::tempdir().unwrap();
+        let root = crate::storage::canonicalize_root(notebox.path()).unwrap();
+        let outside = elsewhere.path().join("x.typ");
+        std::fs::write(&outside, "").unwrap();
+        assert!(to_stored(&root, note(&to_frontend_string(&outside), "X")).is_err());
     }
 
     #[test]
@@ -274,17 +319,17 @@ mod tests {
         let mut bookmarks = vec![
             Bookmark {
                 id: "bm-1".into(),
-                kind: note("/nb/keep.typ", "Keep"),
+                kind: note("keep.typ", "Keep"),
             },
             Bookmark {
                 id: "bm-2".into(),
                 kind: BookmarkKind::Search {
-                    query: "/nb/old.typ".into(),
+                    query: "old.typ".into(),
                 },
             },
         ];
-        let changed = rewrite_paths_for_rename(&mut bookmarks, "/nb/old.typ", "/nb/new.typ");
+        let changed = rewrite_paths_for_rename(&mut bookmarks, "old.typ", "new.typ");
         assert!(!changed, "no bookmark points at the renamed path");
-        assert_eq!(bookmarks[0].kind.path_mut().unwrap(), "/nb/keep.typ");
+        assert_eq!(bookmarks[0].kind.path_mut().unwrap(), "keep.typ");
     }
 }

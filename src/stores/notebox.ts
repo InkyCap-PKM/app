@@ -438,7 +438,7 @@ export async function refreshNoteboxInfo() {
 /**
  * Throw if the active notebox has been reported missing. Call at the top of
  * every IPC wrapper that writes inside the notebox (notes, collections,
- * attachments). App-wide config (settings, bookmarks) lives in
+ * attachments, bookmarks). App-wide config (settings) lives in
  * `$CONFIG_DIR/inkycap/` and keeps working.
  */
 export function assertNoteboxWritable(): void {

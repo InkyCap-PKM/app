@@ -494,8 +494,7 @@ pub async fn rename_collection_file(
         *entry = new_path.clone();
     }
     drop(collection_files);
-    crate::commands::file_ops::rebase_bookmarks_for_rename(&state, &window, &old_path, &new_path)
-        .await;
+    crate::commands::bookmarks::rebase_for_rename(&state, &window, &old_path, &new_path).await;
 
     // Read to get view count
     let content = storage.read_file(&new_path).await?;

@@ -1,7 +1,8 @@
-// Bookmarks panel: left sidebar mode for quick-access items.
-// Supports Note, Search, Heading, and Collection bookmark types.
+// Bookmarks panel: left sidebar mode for quick-access items in the open
+// notebox. Supports Note, Search, Heading, Collection and Agenda view
+// bookmarks.
 
-import { Component, createMemo, createResource, For, Show, JSX } from "solid-js";
+import { Component, createResource, For, Show, JSX } from "solid-js";
 import * as ipc from "../lib/ipc";
 import { onBookmarksChanged } from "../lib/events";
 import { listenWhileMounted } from "../lib/listen-while-mounted";
@@ -19,20 +20,22 @@ import { useI18n } from "../lib/i18n";
 
 interface BookmarksPanelProps {
   /** Trigger a refresh from the parent (the sidebar's refresh). Bookmark
-   *  changes need none: the backend announces each one. */
+   *  changes and switching notebox need none: the list reloads on its own. */
   refreshTick?: number;
 }
 
 const BookmarksPanel: Component<BookmarksPanelProps> = (props) => {
   const t = useI18n();
+  // Each notebox has its own bookmarks, so the list reloads when the window
+  // opens another one.
   const [bookmarks, { refetch }] = createResource(
-    () => props.refreshTick,
+    () => ({ notebox: noteboxInfo()?.path, tick: props.refreshTick }),
     async () => ipc.listBookmarks(),
   );
   listenWhileMounted(onBookmarksChanged(() => void refetch()));
 
-  // Drag the icon to reorder. Indices are taken from the full
-  // `bookmarks()` list, which is the order the backend stores.
+  // Drag the icon to reorder. Indices are taken from the `bookmarks()` list,
+  // which is the order the backend stores.
   const drag = createDragReorder(async (fromId, targetId, position) => {
     const list = bookmarks() ?? [];
     const fromIndex = list.findIndex((b) => b.id === fromId);
@@ -47,17 +50,7 @@ const BookmarksPanel: Component<BookmarksPanelProps> = (props) => {
     }
   });
 
-  // Hide saved Agenda views from other noteboxes, whose tags and task lists
-  // don't apply here; other kinds are global. Reordering still uses the full
-  // `bookmarks()` list, so indices match the backend.
-  const visibleBookmarks = createMemo(() => {
-    const path = noteboxInfo()?.path;
-    return (bookmarks() ?? []).filter(
-      (bm) => bm.type !== "AgendaView" || (path != null && pathEquals(bm.data.notebox, path)),
-    );
-  });
-
-  const [collections] = createResource(() => ipc.listCollections());
+  const [collections] = createResource(() => noteboxInfo()?.path, () => ipc.listCollections());
 
   function collectionIcon(path: string): string {
     const col = collections()?.find((c) => pathEquals(c.path, path) || c.name === path);
@@ -155,14 +148,14 @@ const BookmarksPanel: Component<BookmarksPanelProps> = (props) => {
   return (
     <div class="bookmarks-panel" ref={attachListNav} aria-label={t("leftSidebar.bookmarks")}>
       <Show
-        when={visibleBookmarks().length > 0}
+        when={(bookmarks() ?? []).length > 0}
         fallback={
           <div class="bookmarks-panel__empty">
             {t("bookmarks.empty")}
           </div>
         }
       >
-        <For each={visibleBookmarks()}>
+        <For each={bookmarks() ?? []}>
           {(bm) => (
             <div
               data-list-item

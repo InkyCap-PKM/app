@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 
 /// Config folder: files the user wrote or that hold preferences (config.json,
-/// settings.json, creation_rules.json, bookmarks.json).
+/// settings.json, creation_rules.json).
 pub fn config_dir() -> PathBuf {
     dirs::config_dir()
         .unwrap_or_else(|| PathBuf::from("."))

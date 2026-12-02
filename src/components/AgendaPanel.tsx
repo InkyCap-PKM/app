@@ -44,11 +44,9 @@ const AgendaPanel: Component<AgendaPanelProps> = (props) => {
         listClass="left-sidebar__pane-body"
         persistKey={noteboxInfo() ? agendaFiltersKey(noteboxInfo()!.path) : undefined}
         onSaveView={async (name, snapshot) => {
-          const info = noteboxInfo();
-          if (!info) return;
           await ipc.addBookmark({
             type: "AgendaView",
-            data: { name, notebox: info.path, filter: JSON.stringify(snapshot) },
+            data: { name, filter: JSON.stringify(snapshot) },
           });
         }}
         onOpen={openAgendaItem}

@@ -166,7 +166,7 @@ The backend is organized by responsibility, one concern per top-level module:
 | `collection_parser/` | Parser for collection filter expressions. |
 | `creation_rules/`, `scaffolds/` | Templates and rules for new notes. |
 | `notebox_package.rs` | Embeds `inkycap-notebox`, defines the query labels and on-disk format version, scaffolds `.inkycap/`. |
-| `notebox_settings.rs` | Per-notebox `settings.json` (travels with the notebox) and per-machine `local.json` (git config, last-sync state, never travels). |
+| `notebox_settings.rs` | Per-notebox `settings.json` (travels with the notebox) and per-machine `local.json` (git config, last-sync state, bookmarks, never travels). Every change to `local.json` goes through `update_local_state`. |
 | `errors.rs` | `InkyCapError`: the localizable `{ code, message, detail }` IPC error envelope. |
 
 For the precise file-by-file breakdown, read `lib.rs` top-to-bottom; it lists
@@ -256,7 +256,8 @@ notebox/
     │   └── inkycap-notebox/<version>/lib.typ   # the bundled metadata package
     ├── settings.json           # per-notebox settings (TRAVELS with the notebox)
     ├── local.json              # per-machine state: git config, last-sync, last
-    │                           #   active file (NEVER travels, gitignored)
+    │                           #   active file, bookmarks (NEVER travels,
+    │                           #   gitignored)
     ├── collections/*.collection
     ├── property-types.json     # custom property schema
     ├── mycelial-stopwords.txt  # user-excluded terms (mycelial view)

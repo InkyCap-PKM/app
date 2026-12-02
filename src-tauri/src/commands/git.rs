@@ -83,9 +83,9 @@ fn apply_setup(
     // Commit identity is per-notebox (this machine), stored in local.json — not
     // keyed by remote — so two clones of one repo can commit as different people.
     if let Some(identity) = identity.filter(|i| i.is_complete()) {
-        let mut local = crate::notebox_settings::load_local_state(root);
-        local.git_identity = Some(identity);
-        crate::notebox_settings::save_local_state(root, &local)?;
+        crate::notebox_settings::update_local_state(root, |local| {
+            local.git_identity = Some(identity);
+        })?;
     }
 
     Ok(GitSetupResult {
@@ -431,19 +431,19 @@ fn record_sync_baseline(
     baseline: Option<git2::Oid>,
     conflicted: &[String],
 ) -> Result<()> {
-    let mut local = crate::notebox_settings::load_local_state(root);
-    local.last_sync_oid = baseline.map(|o| o.to_string());
-    local.last_sync_conflicted = conflicted.to_vec();
-    crate::notebox_settings::save_local_state(root, &local)
+    crate::notebox_settings::update_local_state(root, |local| {
+        local.last_sync_oid = baseline.map(|o| o.to_string());
+        local.last_sync_conflicted = conflicted.to_vec();
+    })
 }
 
 /// Record the current HEAD as the package-handoff "last shared" baseline in the
 /// gitignored `local.json`, so the status reads "shared" until the next edit.
 fn record_shared_head(backend: &GitBackend, root: &Path) -> Result<()> {
     let head = backend.current_head()?.map(|(_, oid)| oid.to_string());
-    let mut local = crate::notebox_settings::load_local_state(root);
-    local.last_shared_oid = head;
-    crate::notebox_settings::save_local_state(root, &local)
+    crate::notebox_settings::update_local_state(root, |local| {
+        local.last_shared_oid = head;
+    })
 }
 
 /// The saved sign-in username for a remote, for pre-filling the connect form.
@@ -487,11 +487,11 @@ pub async fn git_disable_collaboration(
         }
         // The git-baseline pointers in local.json reference commits that no
         // longer exist — clear them so a future re-init starts clean.
-        let mut local = crate::notebox_settings::load_local_state(&root);
-        local.last_shared_oid = None;
-        local.last_sync_oid = None;
-        local.last_sync_conflicted.clear();
-        crate::notebox_settings::save_local_state(&root, &local)?;
+        crate::notebox_settings::update_local_state(&root, |local| {
+            local.last_shared_oid = None;
+            local.last_sync_oid = None;
+            local.last_sync_conflicted.clear();
+        })?;
     }
 
     Ok(())
@@ -1483,9 +1483,9 @@ pub async fn git_set_identity(
         .ok_or(InkyCapError::NoteboxNotOpen)?;
     let id = GitIdentity { name, email };
     tokio::task::spawn_blocking(move || -> Result<()> {
-        let mut local = crate::notebox_settings::load_local_state(&root);
-        local.git_identity = id.is_complete().then_some(id);
-        crate::notebox_settings::save_local_state(&root, &local)
+        crate::notebox_settings::update_local_state(&root, |local| {
+            local.git_identity = id.is_complete().then_some(id);
+        })
     })
     .await
     .map_err(|e| InkyCapError::Git(format!("set-identity task failed: {e}")))?
@@ -1696,9 +1696,9 @@ pub async fn git_import_package(
         // so the user's own unshared edits still show.
         let backend = GitBackend::open(&root)?;
         if let Some(t) = backend.remote_tracking_oid(REMOTE_NAME, &git.branch)? {
-            let mut local = crate::notebox_settings::load_local_state(&root);
-            local.last_shared_oid = Some(t.to_string());
-            crate::notebox_settings::save_local_state(&root, &local)?;
+            crate::notebox_settings::update_local_state(&root, |local| {
+                local.last_shared_oid = Some(t.to_string());
+            })?;
         }
         drop(staging);
         Ok(outcome)
@@ -1856,9 +1856,9 @@ pub async fn git_set_bundle_packages(
         .clone()
         .ok_or(InkyCapError::NoteboxNotOpen)?;
     tokio::task::spawn_blocking(move || -> Result<BundlePackagesResult> {
-        let mut local = crate::notebox_settings::load_local_state(&root);
-        local.bundle_packages = enabled;
-        crate::notebox_settings::save_local_state(&root, &local)?;
+        crate::notebox_settings::update_local_state(&root, |local| {
+            local.bundle_packages = enabled;
+        })?;
         if enabled {
             let report = package_vendor::vendor_notebox_packages(&root)?;
             Ok(BundlePackagesResult {

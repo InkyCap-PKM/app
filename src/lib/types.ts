@@ -1158,9 +1158,8 @@ export type BookmarkKind =
   | { type: "Search"; data: { query: string } }
   | { type: "Heading"; data: { path: string; name: string; heading: string } }
   | { type: "Collection"; data: { path: string; name: string } }
-  // A saved Agenda view: a named filter snapshot (JSON `AgendaFilterSnapshot`),
-  // tied to the notebox it was made in.
-  | { type: "AgendaView"; data: { name: string; notebox: string; filter: string } };
+  // A saved Agenda view: a named filter snapshot (JSON `AgendaFilterSnapshot`).
+  | { type: "AgendaView"; data: { name: string; filter: string } };
 
 export interface Bookmark {
   id: string;

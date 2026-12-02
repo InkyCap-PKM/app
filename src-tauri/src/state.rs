@@ -6,7 +6,6 @@ use std::sync::{Arc, Mutex as StdMutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::{Mutex, Notify, RwLock};
 
-use crate::bookmarks::{self, Bookmark};
 use crate::cache::MetadataCache;
 use crate::corpus_stats::{CorpusStats, PersistedCorpusStats};
 use crate::link_index::LinkIndex;
@@ -971,7 +970,7 @@ fn lock_ignoring_poison<T>(mutex: &StdMutex<T>) -> std::sync::MutexGuard<'_, T> 
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// App-wide state managed by Tauri: user settings, bookmarks, the shared
+/// App-wide state managed by Tauri: user settings, the shared
 /// metadata cache, backup coordination, and the per-window [`NoteboxSession`]
 /// map (see [`AppState::session`]).
 pub struct AppState {
@@ -979,8 +978,6 @@ pub struct AppState {
     sessions: RwLock<HashMap<String, Arc<NoteboxSession>>>,
     /// User-global settings, persisted at `$CONFIG_DIR/inkycap/settings.json`.
     pub settings: RwLock<UserSettings>,
-    /// User bookmarks (notes, searches, headings, collections).
-    pub bookmarks: RwLock<Vec<Bookmark>>,
     /// Persistent metadata cache (SQLite), shared into each [`NoteboxSession`].
     /// Optional, so a missing or corrupt cache never blocks launch.
     pub metadata_cache: RwLock<Option<Arc<MetadataCache>>>,
@@ -1016,13 +1013,15 @@ impl AppState {
         // Move indexes from the old data_dir location to cache_dir. No-op once
         // done.
         crate::app_paths::migrate_legacy_cache_paths();
+        // Move bookmarks from the old app-wide file into their noteboxes. No-op
+        // once done.
+        crate::bookmarks::migrate_app_wide_bookmarks();
         // Open the metadata cache, locating it through `app_paths` (no
         // AppHandle here). On failure the app runs without a cache.
         let metadata_cache = Self::open_metadata_cache();
         Self {
             sessions: RwLock::new(HashMap::new()),
             settings: RwLock::new(settings),
-            bookmarks: RwLock::new(bookmarks::load_bookmarks().unwrap_or_default()),
             metadata_cache: RwLock::new(metadata_cache),
             drop_allowlist: StdMutex::new(HashMap::new()),
             backup_run_lock: Mutex::new(()),

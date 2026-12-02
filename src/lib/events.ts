@@ -76,15 +76,15 @@ export function onIndexRebuilt(
   }).then((unlisten) => unlisten);
 }
 
-// Sent whenever the bookmarks change: one is added, removed or reordered, or
-// their paths follow a rename or move in InkyCap. Sent to all windows, since
-// bookmarks are app-wide; the Bookmarks pane reloads on it.
+// Sent whenever the bookmarks of this window's notebox change: one is added,
+// removed or reordered, or their paths follow a rename or move in InkyCap. The
+// Bookmarks pane reloads on it.
 export function onBookmarksChanged(
   callback: () => void,
 ): Promise<() => void> {
   return listen("notebox:bookmarks-changed", () => {
     callback();
-  }).then((unlisten) => unlisten);
+  }, thisWindowOnly()).then((unlisten) => unlisten);
 }
 
 // ─────────────────────────── Git collaboration ─────────────────────────────

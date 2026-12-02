@@ -68,7 +68,7 @@ The Properties and Tags panes each show a list of all property names or tags use
 
 === Bookmarks
 
-Bookmarks come in four kinds: notes, collections, saved searches, and saved Agenda views. They are things you have flagged to reach in one click. They live in the *Bookmarks* pane and persist between sessions. There are several ways to add one:
+Bookmarks come in four kinds: notes, collections, saved searches, and saved Agenda views. They are things you have flagged to reach in one click. They live in the *Bookmarks* pane and persist between sessions. Each notebox has its own bookmarks, kept on your computer: they aren't shared with the people you collaborate with. There are several ways to add one:
 
 - *A note from the file tree.* Right-click a note in the file tree and choose *Bookmark*.
 - *A note from the File actions menu.* In the right panel's *File actions* menu (described below), choose *Bookmark…*.

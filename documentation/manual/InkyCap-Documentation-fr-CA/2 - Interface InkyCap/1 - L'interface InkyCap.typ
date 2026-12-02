@@ -69,7 +69,7 @@ Les panneaux Propriétés et Étiquettes affichent chacun une liste de tous les 
 
 === Signets
 
-Les signets sont de quatre sortes : des notes, des collections, des recherches enregistrées et des vues d'Agenda enregistrées. Ce sont des éléments que vous avez marqués pour les atteindre d'un seul clic. Ils vivent dans le panneau *Signets* et persistent entre les sessions. Il y a plusieurs façons d'en ajouter un :
+Les signets sont de quatre sortes : des notes, des collections, des recherches enregistrées et des vues d'Agenda enregistrées. Ce sont des éléments que vous avez marqués pour les atteindre d'un seul clic. Ils vivent dans le panneau *Signets* et persistent entre les sessions. Chaque boîte de notes a ses propres signets, conservés sur votre ordinateur : ils ne sont pas partagés avec les personnes avec qui vous collaborez. Il y a plusieurs façons d'en ajouter un :
 
 - *Une note depuis l'arborescence des fichiers.* Cliquez avec le bouton droit sur une note dans l'arborescence et choisissez *Signet*.
 - *Une note depuis le menu Actions sur le fichier.* Dans le menu *Actions sur le fichier* du panneau de droite (décrit ci-dessous), choisissez *Ajouter un signet...*.

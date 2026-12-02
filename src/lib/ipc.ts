@@ -1822,17 +1822,19 @@ export async function prepareScaffoldInsert(args: {
   });
 }
 
-// Bookmarks
+// Bookmarks: the open notebox's own list, kept in its `.inkycap/local.json`.
 
 export async function listBookmarks(): Promise<Bookmark[]> {
   return invoke<Bookmark[]>("list_bookmarks");
 }
 
 export async function addBookmark(kind: BookmarkKind): Promise<string> {
+  assertNoteboxWritable();
   return invoke<string>("add_bookmark", { kind });
 }
 
 export async function removeBookmark(bookmarkId: string): Promise<boolean> {
+  assertNoteboxWritable();
   return invoke<boolean>("remove_bookmark", { bookmarkId });
 }
 
@@ -1840,6 +1842,7 @@ export async function reorderBookmarks(
   fromIndex: number,
   toIndex: number,
 ): Promise<void> {
+  assertNoteboxWritable();
   return invoke<void>("reorder_bookmarks", { fromIndex, toIndex });
 }
 

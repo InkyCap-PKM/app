@@ -180,6 +180,7 @@ per-machine state that must **not** travel with the notebox:
 | `last_shared_oid` | HEAD at last package export (status without a server ref) |
 | `bundle_packages` | vendor Typst packages on share |
 | `last_active_file` | last cursor location on this machine |
+| `bookmarks` | the user's bookmarks in this notebox, with notebox-relative paths |
 
 Keeping all of this out of `settings.json` (which *does* sync) is what prevents
 device-specific state from causing merge churn. If you add collaboration state,

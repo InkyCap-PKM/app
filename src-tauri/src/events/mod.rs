@@ -46,7 +46,7 @@ pub enum AppEvent {
         from: PathBuf,
         to: PathBuf,
     },
-    /// The user's bookmarks changed (they are app-wide, not per notebox).
+    /// The bookmarks of the window's notebox changed.
     BookmarksChanged,
     IndexRebuilt,
     /// A notebox index build finished; carries the counts it found.
@@ -134,7 +134,7 @@ pub enum ChangeKind {
 pub enum Audience<'a> {
     /// The window with this label: events about the notebox open in it.
     Window(&'a str),
-    /// Every window: events about app-wide state (bookmarks, backups).
+    /// Every window: events about app-wide state (such as backups).
     AllWindows,
 }
 

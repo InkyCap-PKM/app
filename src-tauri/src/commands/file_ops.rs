@@ -900,35 +900,6 @@ fn preserve_extension(new_name: String, old: &std::path::Path, is_dir: bool) -> 
     }
 }
 
-/// After a rename or move, point bookmarks at the new location, save them and
-/// refresh the Bookmarks pane. Bookmarks store frontend-form paths, so `old`
-/// and `new` are normalized with `to_frontend_string` first.
-pub(crate) async fn rebase_bookmarks_for_rename(
-    state: &AppState,
-    window: &tauri::WebviewWindow,
-    old: &std::path::Path,
-    new: &std::path::Path,
-) {
-    let mut bookmarks = state.bookmarks.write().await;
-    let changed = crate::bookmarks::rewrite_paths_for_rename(
-        &mut bookmarks,
-        &to_frontend_string(old),
-        &to_frontend_string(new),
-    );
-    if !changed {
-        return;
-    }
-    if let Err(e) = crate::bookmarks::save_bookmarks(&bookmarks) {
-        log::warn!("failed to persist bookmarks after rename: {e}");
-    }
-    drop(bookmarks);
-    publish(
-        window.app_handle(),
-        Audience::AllWindows,
-        AppEvent::BookmarksChanged,
-    );
-}
-
 /// Rename a file (simple rename, no link updates).
 #[tauri::command]
 pub async fn rename_file(
@@ -973,7 +944,7 @@ pub async fn rename_file(
         }
     }
 
-    rebase_bookmarks_for_rename(&state, &window, &old, &new_path).await;
+    crate::commands::bookmarks::rebase_for_rename(&state, &window, &old, &new_path).await;
 
     Ok(to_frontend_string(&new_path))
 }
@@ -1040,7 +1011,7 @@ pub async fn rename_and_update_links(
         }
     }
 
-    rebase_bookmarks_for_rename(&state, &window, &old, &new_path).await;
+    crate::commands::bookmarks::rebase_for_rename(&state, &window, &old, &new_path).await;
 
     Ok(to_frontend_string(&new_path))
 }
@@ -1095,7 +1066,7 @@ pub async fn move_file(
     remove_from_indices(&old, &session).await;
     reindex_note(&new_path, &content, &session).await;
 
-    rebase_bookmarks_for_rename(&state, &window, &old, &new_path).await;
+    crate::commands::bookmarks::rebase_for_rename(&state, &window, &old, &new_path).await;
 
     Ok(to_frontend_string(&new_path))
 }
@@ -1166,7 +1137,7 @@ pub async fn move_folder(
 
     reindex_directory(&old, &new_path, &storage, &session).await;
 
-    rebase_bookmarks_for_rename(&state, &window, &old, &new_path).await;
+    crate::commands::bookmarks::rebase_for_rename(&state, &window, &old, &new_path).await;
 
     Ok(to_frontend_string(&new_path))
 }
