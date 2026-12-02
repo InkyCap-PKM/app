@@ -65,7 +65,7 @@ Ce réglage est enregistré par boîte de notes, donc chaque boîte de notes peu
 
 == Pointer le fil vers l'avant ou l'arrière dans le temps
 
-Par défaut, le fil va des notes récentes vers les plus anciennes. Défiler vers le bas vous mène plus loin dans le passé. Vous pouvez inverser cela avec le bouton à bascule de *direction de la date*, qui vit dans le panneau de droite à côté de l'indicateur de contexte de défilement (pas sur le bouton de l'en-tête de l'éditeur).
+Par défaut, le fil va des notes récentes vers les plus anciennes. Défiler vers le bas vous mène plus loin dans le passé. Vous pouvez inverser cela avec le bouton à bascule de *direction de la date*, qui vit en haut du panneau de droite (pas sur le bouton de l'en-tête de l'éditeur).
 
 Pendant que le rouleau est actif, l'en-tête de l'éditeur affiche une courte ligne d'état vous indiquant dans quel sens vous lisez, par exemple « Affichage du plus récent au plus ancien à partir de _\<nom de la note>_ » ou « Affichage du plus ancien au plus récent à partir de _\<nom de la note>_ ». Basculer la direction reconstruit le fil ; l'ancre reste en place, et seul le côté temporel qui se déploie vers le bas change. La direction se réinitialise à récent-d'abord chaque fois que vous activez le rouleau.
 
@@ -117,7 +117,7 @@ Cela permet de repérer facilement, d'un coup d'œil, quelles notes de votre chr
 
 == Le panneau de droite pendant que vous défilez
 
-Quand le Rouleau de journal est actif, le panneau de droite met de côté ses onglets habituels de note unique et affiche plutôt *Contexte de défilement* (un résumé en direct des seules entrées actuellement en vue). Il inclut les contrôles de direction de la date et de retour à l'ancre (et, en Voisinage, le bouton *Composer* décrit plus bas), plus quatre sections repliables :
+Quand le Rouleau de journal est actif, le panneau de droite met de côté ses onglets habituels de note unique et affiche plutôt *Contexte de défilement* (un résumé en direct des seules entrées actuellement en vue). Sa ligne de titre indique *Rouleau de journal* avec la portée, par exemple _Rouleau de journal · Chronologie_, et son bouton ⓘ explique le panneau. Il inclut les contrôles de direction de la date et de retour à l'ancre (et, en Voisinage, le bouton *Composer* décrit plus bas), plus quatre sections repliables :
 
 + *Plan* liste les titres à travers toutes les notes visibles ; cliquez sur l'un d'eux pour défiler droit jusqu'à lui.
 + *Connexions* sont des notes _hors_ du fil qui lient vers ou depuis ce que vous lisez actuellement ; cliquez pour les ouvrir dans un nouvel onglet.

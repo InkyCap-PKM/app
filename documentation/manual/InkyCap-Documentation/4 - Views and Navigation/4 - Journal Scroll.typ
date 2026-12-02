@@ -64,7 +64,7 @@ This setting is saved per notebox, so each notebox can have its own timeline.
 
 == Pointing the feed forward or backward in time
 
-By default, the feed runs from recent toward older notes. Scrolling down moves you further into the past. You can reverse this with the *date-direction* toggle, which lives in the right panel beside the scroll-context indicator (not on the editor-header button).
+By default, the feed runs from recent toward older notes. Scrolling down moves you further into the past. You can reverse this with the *date-direction* toggle, which lives at the top of the right panel (not on the editor-header button).
 
 While the scroll is on, the editor header shows a short status line telling you which way you are reading, for example "Viewing new to old from _\<note name>_" or "Viewing old to new from _\<note name>_." Toggling the direction rebuilds the feed; the anchor stays put, and only the temporal side that unfolds downward changes. The direction resets to recent-first each time you switch the scroll on.
 
@@ -116,7 +116,7 @@ This makes it easy to spot, at a glance, which notes in your timeline are part o
 
 == The right panel while you scroll
 
-When Journal Scroll is on, the right panel sets aside its usual single-note tabs and shows *Scroll Context* instead (a live summary of just the entries currently in view). It includes the date-direction and return-to-anchor controls (and, in Neighbourhood, the *Compose* button described below), plus four collapsible sections:
+When Journal Scroll is on, the right panel sets aside its usual single-note tabs and shows *Scroll Context* instead (a live summary of just the entries currently in view). Its title row reads *Journal Scroll* with the scope, such as _Journal Scroll · Timeline_, and its ⓘ button explains the panel. It includes the date-direction and return-to-anchor controls (and, in Neighbourhood, the *Compose* button described below), plus four collapsible sections:
 
 + *Outline* lists the headings across all the visible notes; click one to scroll straight to it.
 + *Connections* are notes _outside_ the feed that link to or from what you are currently reading; click to open them in a new tab.

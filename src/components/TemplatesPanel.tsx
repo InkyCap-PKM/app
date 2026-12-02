@@ -488,8 +488,8 @@ const TemplatesPanel: Component = () => {
         <button
           class={`ui-icon-btn${showHelp() ? " is-active" : ""}`}
           onClick={() => setShowHelp((v) => !v)}
-          title={showHelp() ? t("templates.hideHelp") : t("templates.showHelp")}
-          aria-label={t("templates.toggleHelp")}
+          title={showHelp() ? t("common.hideHelp") : t("common.showHelp")}
+          aria-label={t("common.toggleHelp")}
           aria-pressed={showHelp()}
         >
           <Info size={14} />

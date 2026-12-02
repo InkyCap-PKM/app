@@ -54,13 +54,11 @@ import {
 import { useI18n } from "../lib/i18n";
 import {
   EllipsisVertical,
-  Paperclip,
   NotebookTabs,
   TableOfContents,
   Link,
   Quote,
   PackageSearch,
-  Newspaper,
   Anchor,
   CalendarArrowDown,
   CalendarArrowUp,
@@ -1210,23 +1208,15 @@ const RightPanel: Component = () => {
               Properties, Links, References) all operate on a single "current
               file" that the scroll view doesn't have. Rather than disable
               them one by one, suppress the whole tab row (mirroring how the
-              Mycelial View hides the panel tabs) and leave only a
-              non-interactive marker so the panel still reads as "Scroll
-              context". */}
+              Mycelial View hides the panel tabs) and show only the scroll's
+              own controls; the pane's title row says what it shows. */}
           <Show
             when={!activeTabScrollOn()}
             fallback={
               <>
-                <div
-                  class="right-panel__tab right-panel__tab--indicator"
-                  title={t("rightPanel.scrollContextIndicator")}
-                  aria-label={t("rightPanel.scrollContext")}
-                >
-                  <Newspaper size={18} />
-                </div>
                 {/* The Journal Scroll's own controls — date direction and
-                    return-to-anchor — live here beside the Scroll Context
-                    indicator rather than on the editor-header pill. */}
+                    return-to-anchor — live here rather than on the
+                    editor-header pill. */}
                 <Show when={activeFileTab()}>
                   {(tab) => (
                     <>
@@ -1412,7 +1402,8 @@ const RightPanel: Component = () => {
           })()}
         </Show>
 
-        {/* Attachment-view tabs: file actions and the "Used in" pane. */}
+        {/* Attachment view: file actions. Its one pane, "Used in", has its
+            own title row. */}
         <Show when={activeAttachmentTab()}>
           <button
             class="right-panel__tab"
@@ -1422,14 +1413,6 @@ const RightPanel: Component = () => {
           >
             <EllipsisVertical size={18} />
           </button>
-          {/* The only pane, so a marker like Scroll Context's, not a button. */}
-          <div
-            class="right-panel__tab right-panel__tab--indicator"
-            title={t("attachmentPanel.usedIn")}
-            aria-label={t("attachmentPanel.usedIn")}
-          >
-            <Paperclip size={18} />
-          </div>
         </Show>
 
         {/* Mycelial-view tabs — Linked Context (the default graph-context pane)
@@ -2269,11 +2252,7 @@ const RightPanel: Component = () => {
           >
             {(() => {
               const tab = activeFileTab();
-              return tab ? (
-                <div class="right-panel__pane-body">
-                  <ScrollContextPanel tabId={tab.id} />
-                </div>
-              ) : null;
+              return tab ? <ScrollContextPanel tabId={tab.id} /> : null;
             })()}
           </Show>
         </div>

@@ -119,17 +119,6 @@
   box-shadow: 0 0 0 1.5px var(--bg-primary);
 }
 
-/* A non-interactive marker (not a real tab button) — used to show the
-   Journal Scroll state in the tab bar without offering a pressable target. */
-.right-panel__tab--indicator {
-  cursor: default;
-}
-
-.right-panel__tab--indicator:hover {
-  color: var(--fg-muted);
-  background: none;
-}
-
 .right-panel__tab:disabled {
   opacity: var(--disabled-opacity);
   cursor: not-allowed;

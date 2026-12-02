@@ -146,8 +146,10 @@ open-as menu.
 
 ## 6. The Scroll Context panel
 
-When the scroll is enabled, the right panel shows **Scroll Context**, four
-sub-panes that summarize the *currently visible window* (`ScrollContextPanel.tsx`):
+When the scroll is enabled, the right panel replaces its note tabs with the
+scroll's own controls and shows **Scroll Context**: a title row naming the
+scroll and its scope (with an ⓘ explanation), then four sub-panes that
+summarize the *currently visible window* (`ScrollContextPanel.tsx`):
 
 - **Outline** of headings across visible entries (click to scroll to a heading).
 - **Connections**: notes *outside* the scroll that link to or from any visible
