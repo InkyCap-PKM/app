@@ -26,7 +26,7 @@ import {
   Info,
 } from "lucide-solid";
 import * as ipc from "../lib/ipc";
-import { activeNotePath, openTab } from "../stores/tabs";
+import { activeNotePath } from "../stores/tabs";
 import { isScaffoldFile, packageSpecOfFile } from "../stores/package-reference";
 import { pathEquals } from "../lib/paths";
 import { PACKAGES_CHANGED_EVENT } from "../lib/package-palette";
@@ -38,7 +38,7 @@ import RowChevron from "./RowChevron";
 import PackageDetails from "./PackageDetails";
 import Notice from "./Notice";
 import { noteboxInfo } from "../stores/notebox";
-import { setTemplatesView, templatesView } from "../stores/templates-panel";
+import { openTemplatesFile, setTemplatesView, templatesView } from "../stores/templates-panel";
 
 // The Typst Universe registry, deep-linked to the kind shown in each tab.
 const UNIVERSE_TEMPLATES_URL = "https://typst.app/universe/search/?kind=templates";
@@ -100,18 +100,12 @@ const TemplatesPanel: Component = () => {
   });
 
   function openScaffold(entry: ipc.TemplateEntry) {
-    openTab(
-      { type: "file", title: `${entry.name}.typ`, path: entry.path },
-      { forceNewTab: false },
-    );
+    openTemplatesFile(entry.path, `${entry.name}.typ`);
   }
 
   function openPackageManifest(pkg: ipc.InstalledPackageEntry) {
     const toml = `${pkg.install_dir}/typst.toml`;
-    openTab(
-      { type: "file", title: `${pkg.name}/typst.toml`, path: toml },
-      { forceNewTab: false },
-    );
+    openTemplatesFile(toml, `${pkg.name}/typst.toml`);
   }
 
   async function newScaffold() {
@@ -126,10 +120,7 @@ const TemplatesPanel: Component = () => {
     try {
       const path = await ipc.createScaffold(name);
       refresh();
-      openTab(
-        { type: "file", title: `${name}.typ`, path },
-        { forceNewTab: false },
-      );
+      openTemplatesFile(path, `${name}.typ`);
     } catch (e) {
       toastError(t("templates.createScaffoldFailed"), e);
     }
@@ -196,10 +187,7 @@ const TemplatesPanel: Component = () => {
       showToast("success", `Created ${result.spec}`);
       refresh();
       const filename = result.entrypoint_path.split(/[\\/]/).pop() ?? "lib.typ";
-      openTab(
-        { type: "file", title: filename, path: result.entrypoint_path },
-        { forceNewTab: false },
-      );
+      openTemplatesFile(result.entrypoint_path, filename);
     } catch (e) {
       toastError(
         asTemplate ? t("templates.createTemplateFailed") : t("templates.createPackageFailed"),

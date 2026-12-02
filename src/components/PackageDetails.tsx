@@ -9,7 +9,8 @@ import { useI18n } from "../lib/i18n";
 import { errorText } from "../lib/errors";
 import { openFileInDefaultApp } from "../lib/open-link";
 import { fetchImageObjectUrl } from "../lib/media-src";
-import { activeNotePath, openTab } from "../stores/tabs";
+import { activeNotePath } from "../stores/tabs";
+import { openTemplatesFile } from "../stores/templates-panel";
 import { showPackageReference } from "../stores/package-reference";
 import { showToast, toastError } from "../stores/toasts";
 import { ExternalLink } from "./ExternalLink";
@@ -34,10 +35,6 @@ const PackageDetails: Component<{
     const url = thumbnail();
     if (url) URL.revokeObjectURL(url);
   });
-
-  function openInTab(path: string, title: string) {
-    openTab({ type: "file", title, path }, { forceNewTab: false });
-  }
 
   function openReference() {
     showPackageReference(props.pkg.spec);
@@ -124,7 +121,7 @@ const PackageDetails: Component<{
                   <button
                     class="btn btn--secondary btn--sm"
                     onClick={() =>
-                      openInTab(path(), `${props.pkg.name}/${path().split("/").pop()}`)
+                      openTemplatesFile(path(), `${props.pkg.name}/${path().split("/").pop()}`)
                     }
                     title={t("templates.details.starterTitle")}
                   >
@@ -135,7 +132,7 @@ const PackageDetails: Component<{
               <button
                 class="btn btn--secondary btn--sm"
                 onClick={() =>
-                  openInTab(`${props.pkg.install_dir}/typst.toml`, `${props.pkg.name}/typst.toml`)
+                  openTemplatesFile(`${props.pkg.install_dir}/typst.toml`, `${props.pkg.name}/typst.toml`)
                 }
                 title={t("templates.details.manifestTitle")}
               >
