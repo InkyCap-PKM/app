@@ -239,7 +239,8 @@ InkyCap is built to be picked up and extended by future human contributors who h
   search, properties and metadata cache stay in step.
 - **A new frontend setting needs its Rust field too.** `settings.rs` mirrors
   the settings structs and serde drops unknown fields, so a setting added only
-  in TypeScript is lost on the next save.
+  in TypeScript is lost on the next save. Add its row to the Settings search
+  list in `src/components/settings/search-index.ts` as well, so it can be found.
 - **New startup resources need a CSP entry.** A wasm fetch, worker or new
   origin loaded at startup must be allowed in `app.security.csp` in
   `tauri.conf.json`. `tauri dev` doesn't enforce that policy and packaged

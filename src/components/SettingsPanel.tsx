@@ -1,5 +1,6 @@
 // Settings dialog: owns the frame, tab list and each tab's reset action; each
-// tab's content is in its own module under ./settings/.
+// tab's content is in its own module under ./settings/. A setting added to a
+// tab also gets an entry in ./settings/search-index.ts so search can find it.
 
 import { Component, createEffect, createMemo, createSignal, Show, For } from "solid-js";
 import { X } from "lucide-solid";
