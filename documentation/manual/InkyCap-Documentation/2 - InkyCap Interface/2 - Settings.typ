@@ -18,6 +18,12 @@ Use InkyCap's Settings to tailor the app to the way you like to write. You can c
 
 #callout("info")[ Some settings apply to InkyCap everywhere (these are _user-global_); others apply only to the notebox you have open. Anything scoped to the current notebox is marked with a small *"this notebox"* badge beside its label. If there's no badge, the setting is global (for all your noteboxes). ]
 
+== Finding a setting
+
+Type in the *Search settings* box above the tabs. The list of tabs changes to show only the tabs and settings whose names or descriptions contain the words you typed, with each setting listed under its tab. Click a setting to open its tab with that setting scrolled into view and highlighted for a moment. Its neighbouring settings stay around it, just as if you had opened the tab yourself. Press *Enter* to open the first result, and *Escape* to clear the search.
+
+A setting that only appears once another one is turned on (such as *Max line length*, which needs *Comfortable line length*) takes you to the setting that reveals it.
+
 == A note about "Reset to Defaults"
 
 Many tabs have a red *"Reset to Defaults"* button in the footer. It resets _every_ group of settings that tab owns (it can include both global and notebox-specific settings at once).

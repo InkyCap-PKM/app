@@ -19,6 +19,12 @@ Utilisez les Paramètres d'InkyCap pour adapter l'application à votre façon d'
 
 #callout("info")[ Certains paramètres s'appliquent à InkyCap partout (ils sont _globaux à l'utilisateur_) ; d'autres ne s'appliquent qu'à la boîte de notes que vous avez ouverte. Tout ce qui est limité à la boîte de notes courante est marqué d'une petite pastille *« cette boîte de notes »* à côté de son étiquette. S'il n'y a pas de pastille, le paramètre est global (pour toutes vos boîtes de notes). ]
 
+== Trouver un paramètre
+
+Tapez dans la case *Rechercher dans les paramètres* au-dessus des onglets. La liste des onglets n'affiche alors que les onglets et les paramètres dont le nom ou la description contient les mots tapés, chaque paramètre sous son onglet. Cliquez sur un paramètre pour ouvrir son onglet avec ce paramètre affiché et mis en évidence un instant, entouré des paramètres voisins comme si vous aviez ouvert l'onglet vous-même. Appuyez sur *Entrée* pour ouvrir le premier résultat et sur *Échap* pour effacer la recherche.
+
+Un paramètre qui n'apparaît qu'une fois un autre activé (comme *Longueur de ligne maximale*, qui demande *Longueur de ligne confortable*) vous mène au paramètre qui le fait apparaître.
+
 == Un mot sur « Réinitialiser aux valeurs par défaut »
 
 Plusieurs onglets ont un bouton rouge *« Réinitialiser aux valeurs par défaut »* dans le pied de page. Il réinitialise _chaque_ groupe de paramètres que cet onglet possède (il peut inclure à la fois des paramètres globaux et des paramètres propres à la boîte de notes).

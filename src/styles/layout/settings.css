@@ -64,14 +64,30 @@
   min-height: 0;
 }
 
+/* The search box sits above the tab list, which scrolls on its own so the box
+   stays in place. */
 .settings__sidebar {
   display: flex;
   flex-direction: column;
   width: 180px;
   flex-shrink: 0;
-  padding: var(--space-5) 0;
+  min-height: 0;
+  padding-top: var(--space-5);
   border-right: 1px solid var(--border-primary);
+}
+
+/* Lines the search box up with the tab rows below it. */
+.settings__search {
+  margin: 0 var(--space-3) var(--space-4);
+}
+
+.settings__tab-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  padding-bottom: var(--space-5);
 }
 
 /* Section list rows: rounded, inset from the sidebar's edges, with the current
@@ -101,6 +117,53 @@
   background: var(--bg-hover);
 }
 
+/* Search results: each matching tab as a heading row, its matching settings
+   indented beneath it. */
+.settings__search-group {
+  margin-top: var(--space-2);
+  color: var(--fg-secondary);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.settings__search-hit {
+  padding-left: calc(var(--space-5) + var(--space-5));
+}
+
+.settings__search-empty {
+  margin: var(--space-3) var(--space-5);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+/* A setting opened from the search results: tinted for a moment so the eye
+   finds it among its neighbours. The shadow carries the tint past the row's
+   edges without moving anything. reveal-setting.ts removes the class. */
+.settings__search-target {
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: 0 0 0 var(--space-3) color-mix(in srgb, var(--accent) 14%, transparent);
+  animation: settings-search-target-fade 2s ease-in forwards;
+}
+
+@keyframes settings-search-target-fade {
+  0%,
+  60% {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    box-shadow: 0 0 0 var(--space-3) color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  100% {
+    background: transparent;
+    box-shadow: 0 0 0 var(--space-3) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings__search-target {
+    animation: none;
+  }
+}
+
 .settings__main {
   flex: 1;
   display: flex;
@@ -112,24 +175,41 @@
 }
 
 /* Narrow windows (panel under about 660px): too little room for a 180px tab
-   column, so the tabs become a scrolling strip at the top, with the active
-   marker on its top edge, clear of the scrollbar. */
+   column, so the tabs become a scrolling strip at the top, under the search
+   box, with the active marker on its top edge, clear of the scrollbar. Search
+   results stay a short list that scrolls. */
 @media (max-width: 720px) {
   .settings__content {
     flex-direction: column;
   }
 
   .settings__sidebar {
-    flex-direction: row;
     width: auto;
-    padding: 0 var(--space-4);
+    padding: var(--space-4) var(--space-4) 0;
     border-right: none;
     border-bottom: 1px solid var(--border-primary);
-    overflow-x: auto;
-    overflow-y: hidden;
   }
 
-  .settings__tab {
+  .settings__search {
+    margin: 0 0 var(--space-2);
+  }
+
+  .settings__tab-list {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 0;
+  }
+
+  .settings__tab-list--results {
+    flex-direction: column;
+    max-height: 40vh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-bottom: var(--space-4);
+  }
+
+  .settings__tab-list:not(.settings__tab-list--results) .settings__tab {
     flex-shrink: 0;
     white-space: nowrap;
     border-left: none;
@@ -137,7 +217,7 @@
     padding: var(--space-4) var(--space-5);
   }
 
-  .settings__tab--active {
+  .settings__tab-list:not(.settings__tab-list--results) .settings__tab--active {
     border-top-color: var(--accent);
   }
 }

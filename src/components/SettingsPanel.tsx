@@ -1,7 +1,7 @@
 // Settings dialog: owns the frame, tab list and each tab's reset action; each
 // tab's content is in its own module under ./settings/.
 
-import { Component, createEffect, createSignal, Show, For } from "solid-js";
+import { Component, createEffect, createMemo, createSignal, Show, For } from "solid-js";
 import { X } from "lucide-solid";
 import { resetSettingGroups, resetNoteboxSettingGroups } from "../stores/settings";
 import type { UserSettings, NoteboxSettings } from "../lib/types";
@@ -18,32 +18,16 @@ import { BackupSettingsSection } from "./settings/BackupSettingsSection";
 import { BehaviourSettingsSection } from "./settings/BehaviourSettingsSection";
 import { ExtensionsSettingsSection } from "./settings/ExtensionsSettingsSection";
 import { SourcesSettingsSection } from "./settings/SourcesSettingsSection";
+import { SettingsSearchResults } from "./settings/SettingsSearchResults";
+import { TABS, type SettingsTab } from "./settings/tabs";
+import { searchSettings, revealCandidates, type SettingsSearchEntry } from "./settings/search-index";
+import { revealSetting } from "./settings/reveal-setting";
 
 interface SettingsPanelProps {
   visible: boolean;
   onClose: () => void;
   initialTab?: string;
 }
-
-type SettingsTab = "overview" | "editor" | "language" | "appearance" | "files" | "citations" | "export" | "creation-rules" | "behaviour" | "extensions" | "sources";
-
-const TABS: { id: SettingsTab; labelKey: string }[] = [
-  { id: "overview", labelKey: "settings.tab.overview" },
-  { id: "editor", labelKey: "settings.tab.editor" },
-  // "Language" is the home for spellcheck today and any future language work
-  // (UI translations, per-language typography, etc.).
-  { id: "language", labelKey: "settings.tab.language" },
-  { id: "appearance", labelKey: "settings.tab.appearance" },
-  { id: "files", labelKey: "settings.tab.files" },
-  { id: "citations", labelKey: "settings.tab.citations" },
-  { id: "export", labelKey: "settings.tab.export" },
-  { id: "creation-rules", labelKey: "settings.tab.creationRules" },
-  { id: "behaviour", labelKey: "settings.tab.behaviour" },
-  { id: "extensions", labelKey: "settings.tab.extensions" },
-  // Acknowledgements for the open-source components InkyCap is built on — kept
-  // last so it reads as a closing "thank you" rather than a configuration tab.
-  { id: "sources", labelKey: "settings.tab.sources" },
-];
 
 /**
  * Which settings groups a tab's "Reset to defaults" resets. A tab can cover
@@ -101,6 +85,51 @@ const SettingsPanel: Component<SettingsPanelProps> = (props) => {
     }
   });
 
+  // Settings search. The query starts empty each time the dialog opens.
+  const [query, setQuery] = createSignal("");
+  // The setting last opened from the results, marked as current there.
+  const [searchEntry, setSearchEntry] = createSignal<SettingsSearchEntry | null>(null);
+  const searching = () => query().trim() !== "";
+  const searchGroups = createMemo(() => searchSettings(query(), t));
+  let bodyRef: HTMLDivElement | undefined;
+
+  createEffect(() => {
+    if (!props.visible) {
+      setQuery("");
+      setSearchEntry(null);
+    }
+  });
+
+  function openTab(tab: SettingsTab) {
+    setSearchEntry(null);
+    setActiveTab(tab);
+    if (bodyRef) bodyRef.scrollTop = 0;
+  }
+
+  function openSearchEntry(entry: SettingsSearchEntry) {
+    setSearchEntry(entry);
+    setActiveTab(entry.tab);
+    // Wait a frame so the tab's rows are laid out before scrolling to one.
+    requestAnimationFrame(() => {
+      if (bodyRef) revealSetting(bodyRef, revealCandidates(entry, t));
+    });
+  }
+
+  function handleSearchKeyDown(e: KeyboardEvent) {
+    if (e.key === "Escape" && query() !== "") {
+      // Clear the search first; a second Escape closes the dialog.
+      e.preventDefault();
+      e.stopPropagation();
+      setQuery("");
+    } else if (e.key === "Enter") {
+      const first = searchGroups()[0];
+      if (!first) return;
+      e.preventDefault();
+      if (first.hits.length > 0) openSearchEntry(first.hits[0].entry);
+      else openTab(first.tab);
+    }
+  }
+
   function handleOverlayClick(e: MouseEvent) {
     if ((e.target as HTMLElement).classList.contains("settings__overlay")) {
       props.onClose();
@@ -121,7 +150,6 @@ const SettingsPanel: Component<SettingsPanelProps> = (props) => {
         onClick={handleOverlayClick}
         onKeyDown={handleKeyDown}
         tabIndex={-1}
-        ref={(el) => setTimeout(() => el.focus(), 0)}
       >
         <div class="settings__panel">
           <div class="settings__header">
@@ -139,21 +167,58 @@ const SettingsPanel: Component<SettingsPanelProps> = (props) => {
           <div class="settings__content">
             {/* Sidebar navigation */}
             <div class="settings__sidebar">
-              <For each={TABS}>
-                {(tab) => (
+              <div class="left-sidebar__filter-wrap settings__search">
+                <input
+                  class="left-sidebar__filter-input"
+                  type="text"
+                  placeholder={t("settings.search.placeholder")}
+                  aria-label={t("settings.search.label")}
+                  value={query()}
+                  onInput={(e) => setQuery(e.currentTarget.value)}
+                  onKeyDown={handleSearchKeyDown}
+                  // Focused on open so typing searches straight away.
+                  ref={(el) => setTimeout(() => el.focus(), 0)}
+                />
+                <Show when={query().length > 0}>
                   <button
-                    class={`settings__tab ${activeTab() === tab.id ? "settings__tab--active" : ""}`}
-                    onClick={() => setActiveTab(tab.id)}
+                    class="left-sidebar__filter-clear"
+                    onMouseDown={(e) => { e.preventDefault(); setQuery(""); }}
+                    title={t("references.clearFilter")}
+                    aria-label={t("references.clearFilter")}
                   >
-                    {t(tab.labelKey)}
+                    <X size={12} />
                   </button>
-                )}
-              </For>
+                </Show>
+              </div>
+              <div class="settings__tab-list" classList={{ "settings__tab-list--results": searching() }}>
+                <Show
+                  when={searching()}
+                  fallback={
+                    <For each={TABS}>
+                      {(tab) => (
+                        <button
+                          class={`settings__tab ${activeTab() === tab.id ? "settings__tab--active" : ""}`}
+                          onClick={() => openTab(tab.id)}
+                        >
+                          {t(tab.labelKey)}
+                        </button>
+                      )}
+                    </For>
+                  }
+                >
+                  <SettingsSearchResults
+                    groups={searchGroups()}
+                    activeEntry={searchEntry()}
+                    onPickTab={openTab}
+                    onPickEntry={openSearchEntry}
+                  />
+                </Show>
+              </div>
             </div>
 
             {/* Main content area */}
             <div class="settings__main">
-              <div class="settings__body">
+              <div class="settings__body" ref={bodyRef}>
                 <Show when={activeTab() === "overview"}>
                   <OverviewSection onClose={props.onClose} />
                 </Show>
