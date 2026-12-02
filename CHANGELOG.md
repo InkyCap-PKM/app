@@ -14,17 +14,14 @@ each tagged release, newest first, grouping entries under **Added**, **Changed**
 
 ## [26.12.2] - 2026-12-02
 
-A sample notebox of example notes is ready to explore and practise on. Settings
-has a search box, InkyCap starts in the computer's language, and bookmarks now
-belong to each notebox. Mycelial View suggests more meaningful potential pages,
-and new Zotero items appear without a refresh.
+Mycelial View suggests more meaningful potential pages, and new Zotero items appear without a refresh.  Settings has a search box, InkyCap starts in the computer's language by default but can be set by the user, and bookmarks are distinguished by each notebox. A sample notebox of example notes is ready to explore and practise on. 
 
 ### Added
 
 - **Sample notebox.** A small, complete notebox of example notes, belonging to
   a fictional graduate student: literature notes, linked permanent notes,
   structure notes, daily notes, reminders, a repeating event, a bibliography,
-  footnotes, annotations, a poem in a verse block, three collections and a
+  footnotes, annotations, a poem in a verse block, mathematical and code formatting, three collections and a
   Start Here page with a tour of InkyCap's features. *Try the sample notebox*
   on the welcome window, or *Sample notebox* in Settings, puts a copy in a
   folder of your choice and opens it.
