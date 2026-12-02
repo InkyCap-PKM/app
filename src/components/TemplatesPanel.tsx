@@ -38,8 +38,7 @@ import RowChevron from "./RowChevron";
 import PackageDetails from "./PackageDetails";
 import Notice from "./Notice";
 import { noteboxInfo } from "../stores/notebox";
-
-type SubTab = "scaffolds" | "templates" | "packages";
+import { setTemplatesView, templatesView } from "../stores/templates-panel";
 
 // The Typst Universe registry, deep-linked to the kind shown in each tab.
 const UNIVERSE_TEMPLATES_URL = "https://typst.app/universe/search/?kind=templates";
@@ -47,7 +46,6 @@ const UNIVERSE_PACKAGES_URL = "https://typst.app/universe/search/?kind=packages"
 
 const TemplatesPanel: Component = () => {
   const t = useI18n();
-  const [tab, setTab] = createSignal<SubTab>("scaffolds");
   const [showHelp, setShowHelp] = createSignal(false);
 
   // Tied to the notebox: opening or switching one refetches through
@@ -93,12 +91,12 @@ const TemplatesPanel: Component = () => {
     const path = activeNotePath();
     if (!path) return;
     if (isScaffoldFile(path)) {
-      setTab("scaffolds");
+      setTemplatesView("scaffolds");
       return;
     }
     const spec = packageSpecOfFile(path);
     const pkg = spec ? (packages() ?? []).find((p) => p.spec === spec) : undefined;
-    if (pkg) setTab(pkg.kind === "template" ? "templates" : "packages");
+    if (pkg) setTemplatesView(pkg.kind === "template" ? "templates" : "packages");
   });
 
   function openScaffold(entry: ipc.TemplateEntry) {
@@ -444,7 +442,7 @@ const TemplatesPanel: Component = () => {
   }
 
   function title(): string {
-    switch (tab()) {
+    switch (templatesView()) {
       case "scaffolds":
         return t("templates.title.scaffolds");
       case "templates":
@@ -460,30 +458,30 @@ const TemplatesPanel: Component = () => {
         <span class="templates-pane__title">{title()}</span>
         <div class="templates-pane__tabs" role="tablist">
           <button
-            class={`ui-icon-btn${tab() === "scaffolds" ? " is-active" : ""}`}
-            onClick={() => setTab("scaffolds")}
+            class={`ui-icon-btn${templatesView() === "scaffolds" ? " is-active" : ""}`}
+            onClick={() => setTemplatesView("scaffolds")}
             role="tab"
-            aria-selected={tab() === "scaffolds"}
+            aria-selected={templatesView() === "scaffolds"}
             title={t("templates.title.scaffolds")}
             aria-label={t("templates.title.scaffolds")}
           >
             <Pyramid size={14} />
           </button>
           <button
-            class={`ui-icon-btn${tab() === "templates" ? " is-active" : ""}`}
-            onClick={() => setTab("templates")}
+            class={`ui-icon-btn${templatesView() === "templates" ? " is-active" : ""}`}
+            onClick={() => setTemplatesView("templates")}
             role="tab"
-            aria-selected={tab() === "templates"}
+            aria-selected={templatesView() === "templates"}
             title={t("templates.title.templates")}
             aria-label={t("templates.title.templates")}
           >
             <Layers2 size={14} />
           </button>
           <button
-            class={`ui-icon-btn${tab() === "packages" ? " is-active" : ""}`}
-            onClick={() => setTab("packages")}
+            class={`ui-icon-btn${templatesView() === "packages" ? " is-active" : ""}`}
+            onClick={() => setTemplatesView("packages")}
             role="tab"
-            aria-selected={tab() === "packages"}
+            aria-selected={templatesView() === "packages"}
             title={t("templates.title.packages")}
             aria-label={t("templates.title.packages")}
           >
@@ -511,7 +509,7 @@ const TemplatesPanel: Component = () => {
       </div>
 
       <div class="templates-pane__actions">
-        <Show when={tab() === "scaffolds"}>
+        <Show when={templatesView() === "scaffolds"}>
           <button
             class="templates-panel__new-btn"
             onClick={newScaffold}
@@ -520,7 +518,7 @@ const TemplatesPanel: Component = () => {
             <Plus size={12} /> {t("templates.new")}
           </button>
         </Show>
-        <Show when={tab() === "templates"}>
+        <Show when={templatesView() === "templates"}>
           <button
             class="templates-panel__new-btn"
             onClick={() => newLocalPackage(true)}
@@ -543,7 +541,7 @@ const TemplatesPanel: Component = () => {
             <FolderInput size={12} /> {t("templates.fromFile")}
           </button>
         </Show>
-        <Show when={tab() === "packages"}>
+        <Show when={templatesView() === "packages"}>
           <button
             class="templates-panel__new-btn"
             onClick={() => newLocalPackage(false)}
@@ -570,20 +568,20 @@ const TemplatesPanel: Component = () => {
 
       <Show when={showHelp()}>
         <div class="templates-pane__help">
-          <Show when={tab() === "scaffolds"}>
+          <Show when={templatesView() === "scaffolds"}>
             <p>
               {t("templates.help.scaffoldsBefore")} <code>{`{{title}}`}</code>,{" "}
               <code>{`{{date}}`}</code>, <code>{`{{zid}}`}</code>
               {t("templates.help.scaffoldsAfter")}
             </p>
           </Show>
-          <Show when={tab() === "templates"}>
+          <Show when={templatesView() === "templates"}>
             <p>
               {t("templates.help.templates1")} <code>{"typst.toml"}</code> {t("templates.help.templates2")}{" "}
               <code>{"[template]"}</code>{t("templates.help.templates3")}
             </p>
           </Show>
-          <Show when={tab() === "packages"}>
+          <Show when={templatesView() === "packages"}>
             <p>
               {t("templates.help.packages1")}{" "}
               <code>{'#import "@preview/name:version": *'}</code>{t("templates.help.packages2")}{" "}
@@ -599,7 +597,7 @@ const TemplatesPanel: Component = () => {
         ref={attachListNav}
         aria-label={t("templates.title")}
       >
-        <Show when={tab() === "scaffolds"}>
+        <Show when={templatesView() === "scaffolds"}>
           <Show
             when={!scaffolds.loading && (scaffolds() ?? []).length > 0}
             fallback={
@@ -642,7 +640,7 @@ const TemplatesPanel: Component = () => {
           </Show>
         </Show>
 
-        <Show when={tab() === "templates"}>
+        <Show when={templatesView() === "templates"}>
           <Show
             when={!packages.loading && templatePackages().length > 0}
             fallback={
@@ -659,7 +657,7 @@ const TemplatesPanel: Component = () => {
           </Show>
         </Show>
 
-        <Show when={tab() === "packages"}>
+        <Show when={templatesView() === "packages"}>
           <Show
             when={!packages.loading && libraryPackages().length > 0}
             fallback={

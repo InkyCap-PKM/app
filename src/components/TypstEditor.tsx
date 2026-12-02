@@ -94,6 +94,7 @@ import JournalScrollPill from "./JournalScrollPill";
 import JournalScrollView from "./JournalScrollView";
 import ReadingZoomControl, { attachReadingZoomWheel } from "./ReadingZoomControl";
 import PaneNavBar from "./panes/PaneNavBar";
+import { isPackageOrScaffoldFile } from "../stores/package-reference";
 import { DiagnosticRow } from "./DiagnosticRow";
 import { ensureNoteboxImport } from "../lib/notebox-import-check";
 
@@ -513,12 +514,10 @@ const TypstEditor: Component<TypstEditorProps> = (props) => {
 
   // ── Mode handling ──────────────────────────────────────
 
-  // Tooling files (`.inkycap/scaffolds/`, `.inkycap/packages/`) aren't notes:
-  // no editor header, no back/forward, source mode only.
-  const isToolingFile = createMemo(() => {
-    const p = props.path;
-    return /[/\\]\.inkycap[/\\](scaffolds|packages)[/\\]/.test(p);
-  });
+  // Tooling files (scaffolds, and the files of installed templates and
+  // packages) aren't notes: source mode only, and the header keeps just the
+  // back/forward arrows, so the user can return to the note they came from.
+  const isToolingFile = createMemo(() => isPackageOrScaffoldFile(props.path));
 
   const currentMode = createMemo<TypstMode>(() => {
     if (isToolingFile()) return "source";
@@ -1212,7 +1211,7 @@ const TypstEditor: Component<TypstEditorProps> = (props) => {
 
   return (
     <div class="typst-editor-container" ref={containerRef}>
-      <Show when={!isToolingFile()}>
+      <Show when={!isToolingFile()} fallback={<PaneNavBar tabId={props.tabId} />}>
       <PaneNavBar
         tabId={props.tabId}
         barRef={observeHeaderWidth}

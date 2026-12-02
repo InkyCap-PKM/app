@@ -55,6 +55,9 @@ interface LayoutState {
   rightPanelTab: RightPanelTab;
   collectionPanelTab: CollectionPanelTab;
   statusCountMode: StatusCountMode;
+  /// Whether the Properties pane's Packages section is open. Closed by
+  /// default: most notes import no packages.
+  notePackagesExpanded: boolean;
 }
 
 const DEFAULTS: LayoutState = {
@@ -65,6 +68,7 @@ const DEFAULTS: LayoutState = {
   rightPanelTab: "outline",
   collectionPanelTab: "export",
   statusCountMode: "words",
+  notePackagesExpanded: false,
 };
 
 const MIN_WIDTH = 160;
@@ -125,6 +129,9 @@ const [collectionPanelTab, setCollectionPanelTabInternal] =
 const [distractionFree, setDistractionFreeInternal] = createSignal(false);
 const [statusCountMode, setStatusCountModeInternal] =
   createSignal<StatusCountMode>(initial.statusCountMode);
+const [notePackagesExpanded, setNotePackagesExpandedInternal] = createSignal(
+  initial.notePackagesExpanded,
+);
 
 function persist() {
   save({
@@ -135,6 +142,7 @@ function persist() {
     rightPanelTab: rightPanelTab(),
     collectionPanelTab: collectionPanelTab(),
     statusCountMode: statusCountMode(),
+    notePackagesExpanded: notePackagesExpanded(),
   });
 }
 
@@ -188,6 +196,12 @@ export function setDistractionFree(v: boolean) {
   setDistractionFreeInternal(v);
 }
 
+/// Open or close the Properties pane's Packages section.
+export function toggleNotePackagesExpanded() {
+  setNotePackagesExpandedInternal((v) => !v);
+  persist();
+}
+
 /// Flip the status-bar count readout between words and characters.
 export function toggleStatusCountMode() {
   setStatusCountModeInternal((m) => (m === "words" ? "chars" : "words"));
@@ -195,6 +209,7 @@ export function toggleStatusCountMode() {
 }
 
 export {
+  notePackagesExpanded,
   leftWidth,
   rightWidth,
   leftCollapsed,

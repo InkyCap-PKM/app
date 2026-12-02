@@ -161,15 +161,6 @@
   text-align: center;
 }
 
-/* The link is a <button> (in-app action, not navigation), so strip the
-   native button chrome and let .inline-link supply the link appearance. */
-.search-panel__tip-link {
-  border: none;
-  background: none;
-  padding: 0;
-  font: inherit;
-}
-
 .search-panel__hints {
   background: var(--bg-input);
   border: 1px solid var(--border-input);

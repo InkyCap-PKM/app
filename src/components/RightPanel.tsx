@@ -70,8 +70,6 @@ import {
   LayersPlus,
   Search,
   X,
-  ChevronDown,
-  ChevronRight,
   MessagesSquare,
   Settings2,
   Ligature,
@@ -89,6 +87,7 @@ import PackageReferencePanel from "./PackageReferencePanel";
 import OnThisDatePanel from "./OnThisDatePanel";
 import { settings } from "../stores/settings";
 import NotePackagesSection from "./NotePackagesSection";
+import CollapsibleSectionHeader from "./panes/CollapsibleSectionHeader";
 import {
   PACKAGE_REFERENCE_TAB,
   chosenPackageFor,
@@ -114,6 +113,8 @@ import {
   collectionPanelTab,
   setCollectionPanelTab,
   type CollectionPanelTab,
+  notePackagesExpanded,
+  toggleNotePackagesExpanded,
 } from "../stores/layout";
 import { rescanHeadings } from "../editor/typst-decorations/heading-tracker";
 import { listen } from "@tauri-apps/api/event";
@@ -1871,11 +1872,16 @@ const RightPanel: Component = () => {
                   </div>
                 </Show>
 
-                {/* The packages the note imports, below its properties. */}
-                <div class="right-panel__section-header note-packages__header">
-                  <span>{t("notePackages.title")}</span>
-                </div>
-                <Show when={activeFileTab()}>
+                {/* The packages the note imports, below its properties. Closed
+                    by default; the count says whether there are any. */}
+                <CollapsibleSectionHeader
+                  class="note-packages__header"
+                  label={t("notePackages.title")}
+                  count={noteImports().length}
+                  expanded={notePackagesExpanded()}
+                  onToggle={toggleNotePackagesExpanded}
+                />
+                <Show when={notePackagesExpanded() && activeFileTab()}>
                   {(tab) => <NotePackagesSection path={tab().path} imports={noteImports()} />}
                 </Show>
               </div>
@@ -2034,36 +2040,12 @@ const RightPanel: Component = () => {
               <div class="right-panel__pane-body">
                 {/* Inbound Links section (formerly "Backlinks") */}
                 <div class="right-panel__section">
-                  <div
-                    class="right-panel__section-header right-panel__section-header--clickable"
-                    onClick={() => toggleLinksSection("inbound")}
-                    role="button"
-                    tabindex="0"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        toggleLinksSection("inbound");
-                      }
-                    }}
-                    aria-expanded={linksSectionExpanded().inbound}
-                  >
-                    <span>
-                      {t("rightPanel.inboundLinks")}
-                      <Show when={sortedBacklinks().length}>
-                        <span class="right-panel__count">
-                          {" "}({sortedBacklinks().length})
-                        </span>
-                      </Show>
-                    </span>
-                    <div class="right-panel__header-actions">
-                      <Show
-                        when={linksSectionExpanded().inbound}
-                        fallback={<ChevronRight size={14} class="right-panel__section-chevron" />}
-                      >
-                        <ChevronDown size={14} class="right-panel__section-chevron" />
-                      </Show>
-                    </div>
-                  </div>
+                  <CollapsibleSectionHeader
+                    label={t("rightPanel.inboundLinks")}
+                    count={sortedBacklinks().length}
+                    expanded={linksSectionExpanded().inbound}
+                    onToggle={() => toggleLinksSection("inbound")}
+                  />
                   <Show when={linksSectionExpanded().inbound}>
                     <For each={sortedBacklinks()}>
                       {(link) => {
@@ -2124,36 +2106,12 @@ const RightPanel: Component = () => {
 
                 {/* Outbound Links section (formerly "Forward links") */}
                 <div class="right-panel__section">
-                  <div
-                    class="right-panel__section-header right-panel__section-header--clickable"
-                    onClick={() => toggleLinksSection("outbound")}
-                    role="button"
-                    tabindex="0"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        toggleLinksSection("outbound");
-                      }
-                    }}
-                    aria-expanded={linksSectionExpanded().outbound}
-                  >
-                    <span>
-                      {t("rightPanel.outboundLinks")}
-                      <Show when={sortedForwardLinks().length}>
-                        <span class="right-panel__count">
-                          {" "}({sortedForwardLinks().length})
-                        </span>
-                      </Show>
-                    </span>
-                    <div class="right-panel__header-actions">
-                      <Show
-                        when={linksSectionExpanded().outbound}
-                        fallback={<ChevronRight size={14} class="right-panel__section-chevron" />}
-                      >
-                        <ChevronDown size={14} class="right-panel__section-chevron" />
-                      </Show>
-                    </div>
-                  </div>
+                  <CollapsibleSectionHeader
+                    label={t("rightPanel.outboundLinks")}
+                    count={sortedForwardLinks().length}
+                    expanded={linksSectionExpanded().outbound}
+                    onToggle={() => toggleLinksSection("outbound")}
+                  />
                   <Show when={linksSectionExpanded().outbound}>
                     <For each={sortedForwardLinks()}>
                       {(link) => {
@@ -2230,36 +2188,12 @@ const RightPanel: Component = () => {
                     an actual wikilink, surfaced so the user can spot missed
                     link opportunities. */}
                 <div class="right-panel__section">
-                  <div
-                    class="right-panel__section-header right-panel__section-header--clickable"
-                    onClick={() => toggleLinksSection("potential")}
-                    role="button"
-                    tabindex="0"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        toggleLinksSection("potential");
-                      }
-                    }}
-                    aria-expanded={linksSectionExpanded().potential}
-                  >
-                    <span>
-                      {t("rightPanel.latentWikilinks")}
-                      <Show when={sortedPotentialLinks().length}>
-                        <span class="right-panel__count">
-                          {" "}({sortedPotentialLinks().length})
-                        </span>
-                      </Show>
-                    </span>
-                    <div class="right-panel__header-actions">
-                      <Show
-                        when={linksSectionExpanded().potential}
-                        fallback={<ChevronRight size={14} class="right-panel__section-chevron" />}
-                      >
-                        <ChevronDown size={14} class="right-panel__section-chevron" />
-                      </Show>
-                    </div>
-                  </div>
+                  <CollapsibleSectionHeader
+                    label={t("rightPanel.latentWikilinks")}
+                    count={sortedPotentialLinks().length}
+                    expanded={linksSectionExpanded().potential}
+                    onToggle={() => toggleLinksSection("potential")}
+                  />
                   <Show when={linksSectionExpanded().potential}>
                     <For each={sortedPotentialLinks()}>
                       {(link) => {

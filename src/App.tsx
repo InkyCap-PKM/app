@@ -155,6 +155,17 @@ const App: Component = () => {
     onCleanup(() => document.removeEventListener("inkycap:open-help", showHelp));
   }
 
+  // Reveal the Templates pane, expanding the sidebar if it is collapsed. The
+  // view it shows is whatever the caller put in the templates-panel store.
+  {
+    const showTemplates = () => {
+      selectSidebarMode("templates");
+      if (leftCollapsed()) setLeftCollapsed(false);
+    };
+    document.addEventListener("inkycap:open-templates", showTemplates);
+    onCleanup(() => document.removeEventListener("inkycap:open-templates", showTemplates));
+  }
+
   // Load declarative plugins at startup and whenever the notebox changes, since
   // notebox manifests are in its `.inkycap/plugins`. loadPlugins removes earlier
   // registrations first.

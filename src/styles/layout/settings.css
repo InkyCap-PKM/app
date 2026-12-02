@@ -388,6 +388,15 @@
   border-radius: var(--radius-sm);
 }
 
+/* An in-app action written as a link (it opens a pane, not a web page): drop
+   the button's own box so it reads as part of the sentence. */
+button.inline-link {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+}
+
 .inline-link:focus-visible {
   /* Text link, so the ring is offset clear of the glyphs and their underline
      rather than hugging the box the way it does on a button. */

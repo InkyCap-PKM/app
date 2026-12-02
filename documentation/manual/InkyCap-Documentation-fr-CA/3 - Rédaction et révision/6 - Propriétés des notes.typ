@@ -90,7 +90,7 @@ Ouvrez le menu kebab d'une rangée (`⋮`) pour deux choix :
 
 == Les packages qu'utilise une note
 
-Sous les propriétés, la section *Packages* énumère les packages et templates Typst qu'importe la note. Cliquez sur l'un d'eux pour voir ses fonctions et ses options dans la *Référence du package*, ou sur son × pour le retirer de la note (InkyCap demande d'abord ; tout ce qui, dans la note, l'utilise cesse de fonctionner). *Ajouter un package…* énumère les packages installés dans votre boîte de notes ; en choisir un l'ajoute à la note. InkyCap écrit l'importation en haut de la note, au-dessus de la sienne, là où elle ne peut pas remplacer les fonctions d'InkyCap. Voyez #wikilink("3 - Scaffolds, Templates et Packages").
+Sous les propriétés, la section *Packages* énumère les packages et templates Typst qu'importe la note. Elle est fermée au départ, avec le nombre de packages à côté de son nom ; cliquez sur l'en-tête pour l'ouvrir ou la fermer. Quand la note n'en importe aucun, les mots _package Typst_ ouvrent la vue *Packages de Typst* du panneau de gauche, où les packages sont installés. Cliquez sur l'un d'eux pour voir ses fonctions et ses options dans la *Référence du package*, ou sur son × pour le retirer de la note (InkyCap demande d'abord ; tout ce qui, dans la note, l'utilise cesse de fonctionner). *Ajouter un package…* énumère les packages installés dans votre boîte de notes ; en choisir un l'ajoute à la note. InkyCap écrit l'importation en haut de la note, au-dessus de la sienne, là où elle ne peut pas remplacer les fonctions d'InkyCap. Voyez #wikilink("3 - Scaffolds, Templates et Packages").
 
 == Comment les propriétés sont stockées
 

@@ -9,6 +9,7 @@ import * as ipc from "../lib/ipc";
 import { useI18n } from "../lib/i18n";
 import { addPackageToNote, removePackageFromNote } from "../lib/note-packages";
 import { showPackageReference } from "../stores/package-reference";
+import { openTemplatesView } from "../stores/templates-panel";
 import { noteboxInfo } from "../stores/notebox";
 import { promptConfirm } from "../stores/prompt";
 import { toastError } from "../stores/toasts";
@@ -58,12 +59,29 @@ const NotePackagesSection: Component<{
     }
   }
 
+  // "Typst packages" in the empty message opens the left panel's Typst
+  // Packages view, where packages are installed and managed.
+  const noneMessage = () => {
+    const [before, after] = t("notePackages.none").split("{link}");
+    return (
+      <p class="sidebar-hint">
+        {before}
+        <button
+          type="button"
+          class="inline-link"
+          onClick={() => openTemplatesView("packages")}
+          title={t("notePackages.showInstalled")}
+        >
+          {t("notePackages.noneLink")}
+        </button>
+        {after}
+      </p>
+    );
+  };
+
   return (
     <div class="note-packages">
-      <Show
-        when={props.imports.length > 0}
-        fallback={<p class="sidebar-hint">{t("notePackages.none")}</p>}
-      >
+      <Show when={props.imports.length > 0} fallback={noneMessage()}>
         <For each={props.imports}>
           {(spec) => (
             <div class="sidebar-item note-packages__item">

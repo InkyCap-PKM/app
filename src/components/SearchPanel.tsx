@@ -941,7 +941,7 @@ const SearchPanel: Component = () => {
           {t("search.reminderTip")}{" "}
           <button
             type="button"
-            class="inline-link search-panel__tip-link"
+            class="inline-link"
             onClick={() => setShowTips(true)}
           >
             {t("search.reminderTipLink")}
