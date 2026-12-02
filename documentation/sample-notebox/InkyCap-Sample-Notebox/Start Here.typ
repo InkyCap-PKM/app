@@ -94,3 +94,9 @@ Athena quotes short passages from each source, with the exact page or section, a
 - Hayashi, "The Units of Time in Ancient and Medieval India" (2017): Creative Commons Attribution-ShareAlike 4.0.
 - Aaron, _Code Music with Sonic Pi_ (2016): Creative Commons Attribution-NonCommercial-ShareAlike 3.0.
 - Fast, "Introduction to the Zettelkasten Method" (2020): paraphrased, not quoted.
+\
+
+#line(length: 100%)
+\
+
+#callout("important")[Please do not use the content of this notebox as factual. It was mostly generated using artificial intelligence. Although it references many real sources, its purpose is to represent a fictional example of ways that someone might use InkyCap. ]
