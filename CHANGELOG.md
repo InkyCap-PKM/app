@@ -12,6 +12,78 @@ each tagged release, newest first, grouping entries under **Added**, **Changed**
 **Fixed**, **Removed**, **Security**, or **Deprecated** as needed.
 
 
+## [26.12.2] - 2026-12-02
+
+A sample notebox of example notes is ready to explore and practise on. Settings
+has a search box, InkyCap starts in the computer's language, and bookmarks now
+belong to each notebox. Mycelial View suggests more meaningful potential pages,
+and new Zotero items appear without a refresh.
+
+### Added
+
+- **Sample notebox.** A small, complete notebox of example notes, belonging to
+  a fictional graduate student: literature notes, linked permanent notes,
+  structure notes, daily notes, reminders, a repeating event, a bibliography,
+  footnotes, annotations, a poem in a verse block, three collections and a
+  Start Here page with a tour of InkyCap's features. *Try the sample notebox*
+  on the welcome window, or *Sample notebox* in Settings, puts a copy in a
+  folder of your choice and opens it.
+- **Search in Settings.** A search box at the top of Settings finds individual
+  settings by name and takes you to them.
+- **Language on first start.** InkyCap starts in the computer's language when
+  it has a translation for it, and in English otherwise. A globe menu on the
+  first window lets you choose another language before you begin.
+- **Help moving from Markdown.** On first start, the welcome window says where
+  to import notes from a Markdown tool. While a notebox has no notes, the file
+  tree offers a button that opens Markdown import.
+- Scaffold, template and package files open with back and forward arrows, so
+  you can return to the note you came from.
+- When a note imports no Typst packages, the Properties pane's *Packages*
+  section links to the *Typst Packages* view, where packages are installed.
+
+### Changed
+
+- **Bookmarks belong to each notebox.** They are kept with the notebox on this
+  computer (not shared with collaborators), so a moved notebox keeps them, and
+  the Bookmarks pane changes when the window opens another notebox. Existing
+  bookmarks are moved once into the notebox holding each bookmarked note or
+  view; saved searches go to every notebox. Saved Agenda views no longer have
+  a notebox filter.
+- **Mycelial View suggestions** are more meaningful. Only a note's written text
+  forms concepts, so link, tag and image names, code and template section
+  labels are no longer suggested. A word or phrase that is nearly always part
+  of a longer phrase, or of a nearby page's name, gives way to it. Terms used
+  mostly in notes close to the one you are viewing, and terms made of rarer
+  words, rank higher; weak suggestions are dropped, and the same note gives
+  the same list every time. Potential-page excerpts read as plain text.
+- **New Zotero items appear on their own.** Items Zotero hasn't finished
+  saving to its database are now read too, and a note that cites works picks
+  up library changes when its reading view updates, without *Refresh* or a
+  restart.
+- Ctrl+F opens or returns to the note's find bar wherever the focus is,
+  including the sidebars, the preview, verse blocks and table cells.
+- The Properties pane's *Packages* section starts closed, with the number of
+  packages beside its name.
+- The Journal Scroll panel's title row names the scroll and its scope, such as
+  *Journal Scroll · Timeline*, with an ⓘ button explaining the panel. The
+  attachment view's *Used in* pane has a title row of its own.
+- Noteboxes in Settings stay in the order they were added, rather than moving
+  as they are opened.
+
+### Fixed
+
+- Mycelial View word counts grew with each save, which in a long-used notebox
+  let common single words fill the view. Saved statistics are rebuilt.
+- In the visual editor, bold and other markup in table heading cells showed
+  its `*` and other marks.
+- In the visual editor, a highlight with a colour, such as
+  `#highlight(fill: rgb(...))[...]`, ended too early, and bold from
+  `#strong[...]` carried on past it.
+- Clicking to edit a scaffold, template or package in Journal Scroll did
+  nothing. It now opens in a new tab, and the scroll keeps its place.
+- The Collaboration settings pane stayed open after switching to a notebox
+  that isn't shared.
+
 ## [26.11.4] - 2026-11-24
 
 Citations and bibliographies are easier to set up and consistent everywhere: a

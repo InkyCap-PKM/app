@@ -2849,7 +2849,7 @@ dependencies = [
 
 [[package]]
 name = "inkycap"
-version = "26.11.4"
+version = "26.12.2"
 dependencies = [
  "ashpd",
  "async-trait",
